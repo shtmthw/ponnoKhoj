@@ -5,8 +5,8 @@ import (
 	_ "embed" // catalog.json
 	"encoding/json"
 	"fmt"
-	"strings"
 
+	"github.com/shtmthw/ponnoKhoj/internal/domain"
 	"github.com/shtmthw/ponnoKhoj/internal/search"
 	"github.com/shtmthw/ponnoKhoj/internal/sources"
 	"github.com/shtmthw/ponnoKhoj/internal/store"
@@ -96,8 +96,8 @@ func Catalog(ctx context.Context, st *store.Store, cats map[string]int64) (int, 
 				}
 			}
 			for sourceID, url := range p.Pages {
-				if !strings.HasPrefix(url, known[sourceID].BaseURL+"/") {
-					return fmt.Errorf("seed: %q page %s is not on %s", p.NameEn, url, sourceID)
+				if !known[sourceID].ProductPage(url) {
+					return fmt.Errorf("seed: %q page %s is not a product page of %s", p.NameEn, url, sourceID)
 				}
 				if err := q.UpsertProductSourceURL(ctx, db.UpsertProductSourceURLParams{ProductID: id, SourceID: sourceID, Url: url}); err != nil {
 					return fmt.Errorf("seed: product page %s: %w", url, err)
@@ -118,4 +118,61 @@ func pagesSources(products []CatalogProduct) map[string]bool {
 		}
 	}
 	return out
+}
+
+// RekeySummary reports what Rekey changed.
+type RekeySummary struct {
+	Products int // search keys rewritten
+	Aliases  int // alias keys rewritten
+	Merged   int // aliases dropped because another alias of the product now has the same key
+}
+
+// Rekey rebuilds every product's search key and every alias key with the
+// current search package, so a vocabulary or normalization change reaches
+// rows written before it (vendor proposals included). Idempotent: rows that
+// are already current are not touched.
+func Rekey(ctx context.Context, st *store.Store) (RekeySummary, error) {
+	var sum RekeySummary
+	err := st.InTx(ctx, func(q *db.Queries) error {
+		products, err := q.ListProductKeySources(ctx)
+		if err != nil {
+			return fmt.Errorf("seed: rekey: list products: %w", err)
+		}
+		for _, p := range products {
+			qty := domain.Quantity{Value: p.Quantity, Unit: domain.Unit(p.Unit)}
+			key := search.ProductKey(p.NameEn, p.NameBn, p.Brand, p.Model, &qty)
+			if key == p.SearchKey {
+				continue
+			}
+			n, err := q.SetProductSearchKey(ctx, db.SetProductSearchKeyParams{ID: p.ID, SearchKey: key})
+			if err != nil {
+				return fmt.Errorf("seed: rekey product %d: %w", p.ID, err)
+			}
+			sum.Products += int(n)
+		}
+		aliases, err := q.ListAliasKeySources(ctx)
+		if err != nil {
+			return fmt.Errorf("seed: rekey: list aliases: %w", err)
+		}
+		for _, a := range aliases {
+			key := search.AliasKey(a.Alias)
+			if key == a.AliasKey || key == "" {
+				continue
+			}
+			n, err := q.SetAliasKey(ctx, db.SetAliasKeyParams{ID: a.ID, AliasKey: key})
+			if err != nil {
+				return fmt.Errorf("seed: rekey alias %d: %w", a.ID, err)
+			}
+			if n == 0 {
+				if err := q.DeleteProductAlias(ctx, a.ID); err != nil {
+					return fmt.Errorf("seed: drop duplicate alias %d: %w", a.ID, err)
+				}
+				sum.Merged++
+				continue
+			}
+			sum.Aliases++
+		}
+		return nil
+	})
+	return sum, err
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/shtmthw/ponnoKhoj/internal/auth"
 	"github.com/shtmthw/ponnoKhoj/internal/config"
 	"github.com/shtmthw/ponnoKhoj/internal/domain"
+	"github.com/shtmthw/ponnoKhoj/internal/geo"
 	"github.com/shtmthw/ponnoKhoj/internal/httpx"
 	"github.com/shtmthw/ponnoKhoj/internal/moderation"
 	"github.com/shtmthw/ponnoKhoj/internal/pricefinder"
@@ -62,6 +63,94 @@ type Server struct {
 	refLoaded  time.Time
 	districts  []db.ListDistrictsRow
 	categories []db.Category
+
+	sugMu     sync.Mutex
+	sugLoaded time.Time
+	sugs      []Suggestion
+}
+
+// Suggestion is one catalog product name offered while typing a search.
+type Suggestion struct{ NameEn, NameBn string }
+
+// maxSuggestions caps the type-ahead list a page carries.
+const maxSuggestions = 300
+
+// suggestions returns the active products' names, cached for a few minutes.
+func (s *Server) suggestions(ctx context.Context) ([]Suggestion, error) {
+	s.sugMu.Lock()
+	defer s.sugMu.Unlock()
+	if time.Since(s.sugLoaded) < 5*time.Minute && s.sugs != nil {
+		return s.sugs, nil
+	}
+	rows, err := s.d.Store.ListActiveProducts(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("web: list products: %w", err)
+	}
+	out := make([]Suggestion, 0, min(len(rows), maxSuggestions))
+	for _, p := range rows {
+		if len(out) == maxSuggestions {
+			break
+		}
+		name := Suggestion{NameEn: p.NameEn, NameBn: p.NameBn}
+		if p.Brand != "" && !strings.HasPrefix(p.NameEn, p.Brand) {
+			name.NameEn, name.NameBn = p.Brand+" "+p.NameEn, p.Brand+" "+p.NameBn
+		}
+		out = append(out, name)
+	}
+	s.sugs, s.sugLoaded = out, time.Now()
+	return out, nil
+}
+
+// placeCookie remembers, on the shopper's own device, where they last
+// searched, so the next visit starts there: a district and upazila, or an
+// exact point rounded to two decimals (about 1 km) with its radius.
+const placeCookie = "pk_place"
+
+func (s *Server) rememberPlace(w http.ResponseWriter, f SearchForm) {
+	var v string
+	if f.Where == "point" {
+		p, err := geo.ParsePoint(f.Lat, f.Lng)
+		if err != nil {
+			return
+		}
+		v = fmt.Sprintf("p~%.2f~%.2f~%d", p.Lat, p.Lng, f.RadiusM)
+	} else {
+		v = fmt.Sprintf("a~%d~%d", f.DistrictID, f.UpazilaID)
+	}
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124: a coarse place preference only; Secure follows COOKIE_SECURE (forced on in prod)
+		Name: placeCookie, Value: v, Path: "/", MaxAge: 180 * 24 * 3600,
+		HttpOnly: true, Secure: s.d.Cfg.CookieSecure, SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// rememberedPlace fills an empty form's location from the cookie. It
+// reports whether it did; the caller still validates the district.
+func (s *Server) rememberedPlace(r *http.Request, f *SearchForm) bool {
+	c, err := r.Cookie(placeCookie)
+	if err != nil {
+		return false
+	}
+	parts := strings.Split(c.Value, "~")
+	switch {
+	case len(parts) == 3 && parts[0] == "a":
+		d, err1 := strconv.ParseInt(parts[1], 10, 64)
+		u, err2 := strconv.ParseInt(parts[2], 10, 64)
+		if err1 != nil || err2 != nil || d <= 0 || u < 0 {
+			return false
+		}
+		f.Where, f.DistrictID, f.UpazilaID = "area", d, u
+		return true
+	case len(parts) == 4 && parts[0] == "p":
+		p, err := geo.ParsePoint(parts[1], parts[2])
+		radius, err2 := strconv.Atoi(parts[3])
+		if err != nil || err2 != nil {
+			return false
+		}
+		f.Where, f.Lat, f.Lng = "point", coord(p.Lat), coord(p.Lng)
+		f.RadiusM = geo.ClampRadius(radius, s.d.Cfg.SearchDefaultRadiusM, s.d.Cfg.SearchMaxRadiusM)
+		return true
+	}
+	return false
 }
 
 // Page is the data every template receives.
@@ -97,6 +186,22 @@ var templateFuncs = template.FuncMap{
 		return m, nil
 	},
 	"money": func(poisha int64) domain.Money { return domain.Money(poisha) },
+	// msub is how much more a price is than another (for "৳12 more").
+	"msub":      func(a, b domain.Money) domain.Money { return a - b },
+	"hasPrefix": strings.HasPrefix,
+	"contains":  strings.Contains,
+	// boardOn says whether a search page URL shows the price board: only
+	// the "All" view compares sources (an unknown mode means "All").
+	"boardOn": func(page string) bool {
+		u, err := url.Parse(page)
+		if err != nil {
+			return false
+		}
+		m, ok := domain.ParseMode(u.Query().Get("mode"))
+		return !ok || m == domain.ModeAll
+	},
+	// priceField is a price as typed into a form: "125", or "125.50".
+	"priceField": func(m domain.Money) string { return strings.TrimSuffix(m.Decimal(), ".00") },
 	// rangePos is where the point estimate sits between low and high, in
 	// percent, for the estimate range bar.
 	"rangePos": func(low, point, high domain.Money) int {
@@ -203,6 +308,7 @@ func (s *Server) Register(rt *httpx.Router) {
 	rt.HandleFunc("GET /vendor/shops/{id}/products", s.handleProductOptions, user)
 	rt.HandleFunc("POST /vendor/shops/{id}/listings", s.handleListingSet, user)
 	rt.HandleFunc("POST /vendor/shops/{id}/bulk", s.handleBulkUpload, user)
+	rt.HandleFunc("POST /vendor/shops/{id}/confirm", s.handleListingsConfirm, user)
 	rt.HandleFunc("POST /vendor/listings/{id}/delete", s.handleListingDelete, user)
 	rt.HandleFunc("GET /vendor/products/new", s.handleProposeForm, user)
 	rt.HandleFunc("POST /vendor/products/new", s.handlePropose, user)
@@ -279,8 +385,17 @@ func (s *Server) localizer(r *http.Request) *Localizer { return s.catalog.For(la
 // page assembles the layout data for a request.
 func (s *Server) page(r *http.Request, title string, data any) *Page {
 	l := s.localizer(r)
+	// Path feeds the navigation and the language toggle's way back, which
+	// must not replay a one-time flash message ("Shop saved.").
+	path := r.URL.RequestURI()
+	if q := r.URL.Query(); q.Has("flash") {
+		q.Del("flash")
+		u := *r.URL
+		u.RawQuery = q.Encode()
+		path = u.RequestURI()
+	}
 	p := &Page{
-		L: l, Title: title, User: s.currentUser(r), Path: r.URL.RequestURI(), Assets: s.assets,
+		L: l, Title: title, User: s.currentUser(r), Path: path, Assets: s.assets,
 		TileURL: s.d.Cfg.MapTileURL, TileAttribution: s.d.Cfg.MapTileAttribution,
 		DemoMode: s.d.Cfg.DemoShopEnabled, Data: data,
 	}
@@ -288,13 +403,22 @@ func (s *Server) page(r *http.Request, title string, data any) *Page {
 	// so the parameter cannot inject arbitrary text.
 	if key := r.URL.Query().Get("flash"); strings.HasPrefix(key, "flash.") {
 		if msg := l.T(key); msg != key {
-			p.Flash, p.FlashKind = msg, "ok"
-			if strings.HasPrefix(key, "flash.err.") {
-				p.FlashKind = "error"
-			}
+			p.Flash, p.FlashKind = msg, flashKind(key)
 		}
 	}
 	return p
+}
+
+// flashKind is how a flash message is styled: "error" for flash.err.*,
+// "warn" for a save that went through but needs a second look, else "ok".
+func flashKind(key string) string {
+	switch {
+	case strings.HasPrefix(key, "flash.err."):
+		return "error"
+	case key == "flash.listing_flagged":
+		return "warn"
+	}
+	return "ok"
 }
 
 // render executes a page into a buffer first, so a template error becomes a

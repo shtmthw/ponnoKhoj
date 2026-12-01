@@ -2,48 +2,44 @@
 <html lang="{{.L.Lang}}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0b6e4f">
+<meta name="theme-color" content="#0b6e4f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
 <meta name="description" content="{{.L.T "site.description"}}">
-<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}'>
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"attributesToSettle":["class","width","height"]}'>
 <title>{{.Title}} · {{.L.T "site.name"}}</title>
 <link rel="icon" type="image/svg+xml" href="{{.Assets.Path "favicon.svg"}}">
-<link rel="stylesheet" href="{{.Assets.Path "vendor/leaflet/leaflet.css"}}">
+{{if eq .L.Lang "bn"}}<link rel="preload" href="/static/fonts/anek-bangla-bengali.woff2" as="font" type="font/woff2" crossorigin>{{else}}<link rel="preload" href="/static/fonts/anek-bangla-latin.woff2" as="font" type="font/woff2" crossorigin>{{end}}
 <link rel="stylesheet" href="{{.Assets.Path "app.css"}}">
 <script src="{{.Assets.Path "vendor/htmx/htmx.min.js"}}" defer></script>
-<script src="{{.Assets.Path "vendor/leaflet/leaflet.js"}}" defer></script>
 <script src="{{.Assets.Path "app.js"}}" defer></script>
 </head>
-<body data-map-tiles="{{.TileURL}}" data-tile-attribution="{{.TileAttribution}}">
+<body data-map-tiles="{{.TileURL}}" data-tile-attribution="{{.TileAttribution}}" data-leaflet-js="{{.Assets.Path "vendor/leaflet/leaflet.js"}}" data-leaflet-css="{{.Assets.Path "vendor/leaflet/leaflet.css"}}">
 <a class="skip" href="#main">{{.L.T "nav.skip"}}</a>
-<header class="site-header">
-  <div class="wrap">
-    <a class="logo" href="/" aria-label="{{.L.T "site.name"}}"><span class="logo-mark" aria-hidden="true">৳</span>{{.L.T "site.name"}}</a>
+<header class="site-header{{if .User}} has-user{{end}}">
+  <div class="wrap header-row">
+    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">৳</span><span class="logo-word">{{.L.T "site.name"}}</span></a>
     <nav class="site-nav" aria-label="{{.L.T "nav.label"}}">
-      <a href="/">{{.L.T "nav.search"}}</a>
+      <a class="nav-search" href="/"{{if or (eq .Path "/") (hasPrefix .Path "/search")}} aria-current="page"{{end}}>{{template "ico" "search"}}<span>{{.L.T "nav.search"}}</span></a>
       {{if .User}}
-        <a href="/vendor">{{.L.T "nav.dashboard"}}</a>
-        {{if .User.IsAdmin}}<a href="/admin">{{.L.T "nav.admin"}}</a>{{end}}
-        <form class="inline" method="post" action="/vendor/logout"><button class="linklike" type="submit">{{.L.T "nav.logout"}}</button></form>
+        <a href="/vendor"{{if hasPrefix .Path "/vendor"}} aria-current="page"{{end}}>{{template "ico" "store"}}<span>{{.L.T "nav.dashboard"}}</span></a>
+        {{if .User.IsAdmin}}<a href="/admin"{{if hasPrefix .Path "/admin"}} aria-current="page"{{end}}>{{template "ico" "shield"}}<span>{{.L.T "nav.admin"}}</span></a>{{end}}
+        <form class="inline" method="post" action="/vendor/logout"><button class="linklike" type="submit">{{template "ico" "logout"}}<span>{{.L.T "nav.logout"}}</span></button></form>
       {{else}}
-        <a href="/vendor/login">{{.L.T "nav.vendors"}}</a>
+        <a href="/vendor/login"{{if hasPrefix .Path "/vendor"}} aria-current="page"{{end}}>{{template "ico" "store"}}<span class="nav-long">{{.L.T "nav.vendors"}}</span><span class="nav-short">{{.L.T "nav.vendors_short"}}</span></a>
       {{end}}
     </nav>
-    <a class="lang" href="/lang?set={{.L.Other}}&amp;next={{.Path}}" hreflang="{{.L.Other}}" lang="{{.L.Other}}">{{.L.T "nav.other_language"}}</a>
+    <a class="lang" href="/lang?set={{.L.Other}}&amp;next={{.Path}}" hreflang="{{.L.Other}}" lang="{{.L.Other}}">{{template "ico" "lang"}}<span>{{.L.T "nav.other_language"}}</span></a>
   </div>
 </header>
 <main id="main">
-  {{if .Flash}}<div class="wrap"><div class="flash {{.FlashKind}}" role="status">{{.Flash}}</div></div>{{end}}
+  {{if .Flash}}<div class="wrap"><div class="flash {{.FlashKind}}" role="status">{{if eq .FlashKind "ok"}}{{template "ico" "check"}}{{else}}{{template "ico" "alert"}}{{end}}<span>{{.Flash}}</span></div></div>{{end}}
   {{template "content" .}}
 </main>
-<footer class="site-footer">
-  <div class="wrap">
-    <p>{{.L.T "footer.agent"}}</p>
-    <p>{{.L.T "footer.online"}}</p>
-    <p>{{.L.T "footer.map"}} {{.TileAttribution}}</p>
-    {{if .DemoMode}}<p>{{.L.T "footer.demo"}}</p>{{end}}
-  </div>
-</footer>
 </body>
 </html>{{end}}
+
+{{/* One drawn icon set: 24-unit grid, round 1.75 strokes, currentColor.
+   Always decorative; the text beside it carries the meaning. */}}
+{{define "ico"}}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{{if eq . "search"}}<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>{{else if eq . "store"}}<path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/>{{else if eq . "globe"}}<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5c-2.4-2.3-3.5-5.2-3.5-8.5s1.1-6.2 3.5-8.5Z"/>{{else if eq . "range"}}<path d="M3 17h18"/><path d="M7 17v-4"/><path d="M17 17v-4"/><path d="M7 13h10"/><path d="M12 9.5V5"/><circle cx="12" cy="11" r="1.6"/>{{else if eq . "pin"}}<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>{{else if eq . "route"}}<path d="M5 19h6.5a3.5 3.5 0 0 0 0-7h-3a3.5 3.5 0 0 1 0-7H19"/><path d="m16 2 3 3-3 3"/>{{else if eq . "external"}}<path d="M14 4h6v6"/><path d="m20 4-8.5 8.5"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>{{else if eq . "clock"}}<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>{{else if eq . "sliders"}}<path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/>{{else if eq . "chevron"}}<path d="m6 9 6 6 6-6"/>{{else if eq . "arrow"}}<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>{{else if eq . "back"}}<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>{{else if eq . "locate"}}<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>{{else if eq . "phone"}}<path d="M5.5 3.5h3l1.8 4.6-2.2 1.4a11 11 0 0 0 6.4 6.4l1.4-2.2 4.6 1.8v3a2 2 0 0 1-2 2A16.5 16.5 0 0 1 3.5 5.5a2 2 0 0 1 2-2Z"/>{{else if eq . "lang"}}<path d="M4 5h9"/><path d="M8.5 3v2c0 4-2 7-5 8.5"/><path d="M6 9c1 2 3 3.5 5.5 4"/><path d="m12 21 4-9 4 9"/><path d="M13.5 18h5"/>{{else if eq . "shield"}}<path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6Z"/><path d="m9 12 2 2 4-4"/>{{else if eq . "logout"}}<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/>{{else if eq . "plus"}}<path d="M12 5v14M5 12h14"/>{{else if eq . "upload"}}<path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>{{else if eq . "download"}}<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>{{else if eq . "alert"}}<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4"/><path d="M12 17h.01"/>{{else if eq . "info"}}<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8h.01"/>{{else if eq . "check"}}<path d="m5 12.5 4.5 4.5L19 7.5"/>{{else if eq . "flag"}}<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>{{else if eq . "edit"}}<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/>{{else if eq . "eye"}}<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>{{else if eq . "box"}}<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5"/><path d="M12 12v9"/>{{end}}</svg>{{end}}

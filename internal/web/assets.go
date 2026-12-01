@@ -1,6 +1,8 @@
 package web
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -28,6 +30,25 @@ type Assets struct {
 	files  fs.FS
 	hashed map[string]string // logical path -> hashed path
 	plain  map[string]string // hashed path -> logical path
+	// gz holds the gzip form of each text file (CSS, JavaScript, SVG),
+	// compressed once at startup: Leaflet shrinks from 147 to 42 KB, which
+	// matters on a phone's 4G connection.
+	gz map[string][]byte
+}
+
+// compressible are the extensions worth gzipping (fonts and images are
+// compressed already).
+var compressible = map[string]bool{".css": true, ".js": true, ".svg": true, ".json": true, ".txt": true}
+
+// Types the platform's MIME table may lack (a distroless image has none).
+var extraTypes = map[string]string{".woff2": "font/woff2", ".svg": "image/svg+xml", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+
+func gzipBytes(data []byte) []byte {
+	var buf bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression) // a valid level never errors
+	_, _ = zw.Write(data)
+	_ = zw.Close()
+	return buf.Bytes()
 }
 
 // NewAssets hashes every embedded static file.
@@ -36,7 +57,7 @@ func NewAssets() (*Assets, error) {
 	if err != nil {
 		return nil, fmt.Errorf("web: static fs: %w", err)
 	}
-	a := &Assets{files: sub, hashed: map[string]string{}, plain: map[string]string{}}
+	a := &Assets{files: sub, hashed: map[string]string{}, plain: map[string]string{}, gz: map[string][]byte{}}
 	err = fs.WalkDir(sub, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -50,6 +71,11 @@ func NewAssets() (*Assets, error) {
 		hashedPath := strings.TrimSuffix(p, ext) + "." + hex.EncodeToString(sum[:6]) + ext
 		a.hashed[p] = hashedPath
 		a.plain[hashedPath] = p
+		if compressible[ext] {
+			if z := gzipBytes(data); len(z) < len(data) {
+				a.gz[p] = z
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -84,11 +110,35 @@ func (a *Assets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	ctype := mime.TypeByExtension(path.Ext(name))
+	ctype := extraTypes[path.Ext(name)]
+	if ctype == "" {
+		ctype = mime.TypeByExtension(path.Ext(name))
+	}
 	if ctype == "" {
 		ctype = "application/octet-stream"
 	}
-	w.Header().Set("Content-Type", ctype)
-	w.Header().Set("Cache-Control", cache)
+	h := w.Header()
+	h.Set("Content-Type", ctype)
+	h.Set("Cache-Control", cache)
+	if z, ok := a.gz[name]; ok {
+		h.Add("Vary", "Accept-Encoding")
+		if acceptsGzip(r) {
+			h.Set("Content-Encoding", "gzip")
+			data = z
+		}
+	}
 	_, _ = w.Write(data) //nolint:gosec // G705: bytes of an embedded static file looked up by exact name, served with nosniff
+}
+
+// acceptsGzip reports whether the client takes gzip (and has not refused it
+// with q=0).
+func acceptsGzip(r *http.Request) bool {
+	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
+		enc, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if strings.EqualFold(strings.TrimSpace(enc), "gzip") || strings.TrimSpace(enc) == "*" {
+			q := strings.ReplaceAll(params, " ", "")
+			return q != "q=0" && q != "q=0.0" && q != "q=0.00" && q != "q=0.000"
+		}
+	}
+	return false
 }

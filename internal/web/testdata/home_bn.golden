@@ -2,31 +2,31 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0b6e4f">
+<meta name="theme-color" content="#0b6e4f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
 <meta name="description" content="অনলাইনে, আপনার কাছের দোকানে পণ্যের দাম তুলনা করুন; কাছের কোনো দোকানে দাম না থাকলে তথ্যভিত্তিক অনুমান পান।">
-<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}'>
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"attributesToSettle":["class","width","height"]}'>
 <title>সেরা দাম খুঁজুন · পণ্যখোঁজ</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.cb9e212438ef.svg">
-<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.HASH.css">
+<link rel="preload" href="/static/fonts/anek-bangla-bengali.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.HASH.css">
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
-<script src="/static/vendor/leaflet/leaflet.HASH.js" defer></script>
 <script src="/static/app.HASH.js" defer></script>
 </head>
-<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors">
+<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css">
 <a class="skip" href="#main">মূল অংশে যান</a>
 <header class="site-header">
-  <div class="wrap">
-    <a class="logo" href="/" aria-label="পণ্যখোঁজ"><span class="logo-mark" aria-hidden="true">৳</span>পণ্যখোঁজ</a>
+  <div class="wrap header-row">
+    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">৳</span><span class="logo-word">পণ্যখোঁজ</span></a>
     <nav class="site-nav" aria-label="প্রধান মেনু">
-      <a href="/">খুঁজুন</a>
+      <a class="nav-search" href="/" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg><span>খুঁজুন</span></a>
       
-        <a href="/vendor/login">দোকানদারদের জন্য</a>
+        <a href="/vendor/login"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg><span class="nav-long">দোকানদারদের জন্য</span><span class="nav-short">দোকানদার</span></a>
       
     </nav>
-    <a class="lang" href="/lang?set=en&amp;next=%2fsearch%3fq%3drice" hreflang="en" lang="en">English</a>
+    <a class="lang" href="/lang?set=en&amp;next=%2fsearch%3fq%3drice" hreflang="en" lang="en"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h9"/><path d="M8.5 3v2c0 4-2 7-5 8.5"/><path d="M6 9c1 2 3 3.5 5.5 4"/><path d="m12 21 4-9 4 9"/><path d="M13.5 18h5"/></svg><span>English</span></a>
   </div>
 </header>
 <main id="main">
@@ -34,115 +34,139 @@
   
 
 
-<section class="hero">
-  <div class="wrap">
-    <h1>সেরা দাম খুঁজুন</h1>
-    <p>অনলাইনের দাম, আপনার কাছের দোকানের দাম, আর কাছের কোনো দোকানে দাম না থাকলে তথ্যভিত্তিক এআই অনুমান — সব এক জায়গায়।</p>
-  </div>
-</section>
-
-<div class="wrap">
-<div class="layout">
-  <aside>
+<section class="hero" aria-labelledby="hero-h">
+  <div class="wrap hero-inner">
+    <h1 id="hero-h">সেরা দাম খুঁজুন</h1>
+    <p class="hero-lede">অনলাইনের দাম, আপনার কাছের দোকানের দাম, আর কাছের কোনো দোকানে দাম না থাকলে তথ্যভিত্তিক এআই অনুমান — সব এক জায়গায়।</p>
     
 
-<form class="card search-card" method="get" action="/search" role="search">
+<form class="homeform" method="get" action="/search" role="search">
+  <label for="q" class="q-label">কী খুঁজছেন?</label>
+  <div class="qbox big">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg>
+    <input id="q" type="search" name="q" value="" maxlength="200" required placeholder="যেমন: মিনিকেট চাল ৫ কেজি" autocomplete="off" enterkeyhint="search" list="product-names">
+    <button class="btn" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg><span>খুঁজুন</span></button>
+  </div>
   
-  <div class="refine">
-    <label for="q" class="q-label">কী খুঁজছেন?</label>
   
-    <div class="query-row">
-      <input id="q" type="search" name="q" value="" maxlength="200" required placeholder="যেমন: মিনিকেট চাল ৫ কেজি" autocomplete="off" enterkeyhint="search">
-    </div>
+  <p class="examples"><span class="examples-label">যেমন:</span>
+    <a class="chip" href="/search?q=%e0%a6%ae%e0%a6%bf%e0%a6%a8%e0%a6%bf%e0%a6%95%e0%a7%87%e0%a6%9f%20%e0%a6%9a%e0%a6%be%e0%a6%b2%20%e0%a7%ab%20%e0%a6%95%e0%a7%87%e0%a6%9c%e0%a6%bf&amp;where=point&amp;lat=23.7394&amp;lng=90.4136&amp;radius=5000&amp;mode=all"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg>ঢাকার কাছে মিনিকেট চাল ৫ কেজি</a>
+    <a class="chip" href="/search?q=%e0%a6%b8%e0%a6%af%e0%a6%bc%e0%a6%be%e0%a6%ac%e0%a6%bf%e0%a6%a8%20%e0%a6%a4%e0%a7%87%e0%a6%b2%20%e0%a7%a7%20%e0%a6%b2%e0%a6%bf%e0%a6%9f%e0%a6%be%e0%a6%b0&amp;where=point&amp;lat=22.3619&amp;lng=91.8347&amp;radius=5000&amp;mode=all"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg>চট্টগ্রামে সয়াবিন তেল ১ লিটার</a>
+    <a class="chip" href="/search?q=%e0%a6%8f%e0%a6%b2%e0%a6%87%e0%a6%a1%e0%a6%bf%20%e0%a6%ac%e0%a6%be%e0%a6%b2%e0%a7%8d%e0%a6%ac%20%e0%a7%a7%e0%a7%a8%20%e0%a6%93%e0%a6%af%e0%a6%bc%e0%a6%be%e0%a6%9f&amp;mode=online"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5c-2.4-2.3-3.5-5.2-3.5-8.5s1.1-6.2 3.5-8.5Z"/></svg>অনলাইনে এলইডি বাল্ব ১২ ওয়াট</a>
+  </p>
+  
+  <div class="homeform-grid">
+    
 
-    <fieldset class="form-section">
-      <legend>দামের উৎস</legend>
-      <div class="seg">
-        <input type="radio" id="mode-all" name="mode" value="all" checked><label for="mode-all">সব</label><input type="radio" id="mode-local" name="mode" value="local"><label for="mode-local">স্থানীয় দোকান</label><input type="radio" id="mode-online" name="mode" value="online"><label for="mode-online">অনলাইন</label><input type="radio" id="mode-estimate" name="mode" value="estimate"><label for="mode-estimate">এআই অনুমান</label>
+<fieldset class="where" data-where-group>
+  <legend>কোথায়</legend>
+  <div class="seg two">
+    <input type="radio" id="where-area" name="where" value="area"><label for="where-area"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg>এলাকা দিয়ে</label>
+    <input type="radio" id="where-point" name="where" value="point" checked><label for="where-point"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>সঠিক অবস্থান</label>
+  </div>
+
+  <div class="where-panel" data-where="area">
+    <div class="grid two">
+      <div>
+        <label for="district">জেলা</label>
+        <select id="district" name="district" hx-get="/areas/upazilas" hx-target="#upazila" hx-trigger="change" hx-swap="innerHTML">
+          <option value="">— জেলা বেছে নিন —</option>
+          <option value="16">চট্টগ্রাম</option><option value="55">ঢাকা</option>
+        </select>
       </div>
-    </fieldset>
-
-    <fieldset class="form-section" data-where-group>
-      <legend>কোথায়</legend>
-      <div class="seg full">
-        <input type="radio" id="where-area" name="where" value="area"><label for="where-area">এলাকা দিয়ে</label>
-        <input type="radio" id="where-point" name="where" value="point" checked><label for="where-point">সঠিক অবস্থান</label>
-      </div>
-
-      <div class="where-panel" data-where="area">
-        <div class="grid two">
-          <div>
-            <label for="district">জেলা</label>
-            <select id="district" name="district" hx-get="/areas/upazilas" hx-target="#upazila" hx-trigger="change" hx-swap="innerHTML">
-              <option value="">— জেলা বেছে নিন —</option>
-              <option value="16">চট্টগ্রাম</option><option value="55">ঢাকা</option>
-            </select>
-          </div>
-          <div>
-            <label for="upazila">উপজেলা / থানা <span class="hint">(ঐচ্ছিক)</span></label>
-            <select id="upazila" name="upazila">
-              
+      <div>
+        <label for="upazila">উপজেলা / থানা <span class="hint">(ঐচ্ছিক)</span></label>
+        <select id="upazila" name="upazila">
+          
 
 
   <option value="">আগে জেলা বেছে নিন</option>
 
 
-            </select>
-          </div>
-        </div>
-        <p class="hint">শুধু জেলা দিলে পুরো জেলার সব দোকান দেখাবে। উপজেলা দিলে শুধু সেই উপজেলার দোকান; আর সঠিক অবস্থান দিলে আপনার চারপাশের নির্দিষ্ট দূরত্বের মধ্যে খোঁজা যাবে।</p>
+        </select>
       </div>
-
-      <div class="where-panel" data-where="point">
-        <div class="actions">
-          <button class="btn secondary small" type="button" data-geolocate="picker" data-failed-text="আপনার অবস্থান পাওয়া যায়নি" hidden>আমার অবস্থান ব্যবহার করুন</button>
-          <span class="hint">মানচিত্রে চাপ দিয়ে পিন বসান, অথবা ডিভাইসের অবস্থান ব্যবহার করুন। শুধু মোটামুটি (~১ কিমি) এলাকা সংরক্ষণ করা হয়।</span>
-        </div>
-        <div id="picker" class="map" data-map data-lat="22.335109" data-lng="91.834073" data-zoom="12" data-lat-input="lat" data-lng-input="lng" data-where-input="where-point" role="application" aria-label="খোঁজার অবস্থান বাছাইয়ের মানচিত্র"></div>
-        <div class="grid two coords">
-          <div><label for="lat">অক্ষাংশ</label><input id="lat" type="text" inputmode="decimal" name="lat" value="22.335109"></div>
-          <div><label for="lng">দ্রাঘিমাংশ</label><input id="lng" type="text" inputmode="decimal" name="lng" value="91.834073"></div>
-        </div>
-        <div class="coords">
-          <label for="radius">দূরত্বের মধ্যে</label>
-          <select id="radius" name="radius">
-            <option value="1000">১.০ কিমি</option><option value="3000" selected>৩.০ কিমি</option><option value="10000">১০.০ কিমি</option>
-          </select>
-        </div>
-      </div>
-    </fieldset>
-
-    <div class="form-section">
-      <label for="category">বিভাগ</label>
-      <select id="category" name="category">
-        <option value="">যেকোনো বিভাগ</option>
-        <option value="2">চাল ও শস্য</option>
-      </select>
     </div>
-    <div class="form-section"><button class="btn block big" type="submit">খুঁজুন</button></div>
+    <p class="hint">শুধু জেলা দিলে পুরো জেলার সব দোকান দেখাবে। উপজেলা দিলে শুধু সেই উপজেলার দোকান; আর সঠিক অবস্থান দিলে আপনার চারপাশের নির্দিষ্ট দূরত্বের মধ্যে খোঁজা যাবে।</p>
+  </div>
+
+  <div class="where-panel" data-where="point">
+    <div class="point-head">
+      <button class="btn secondary small" type="button" data-geolocate="picker" data-failed-text="আপনার অবস্থান পাওয়া যায়নি" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>আমার অবস্থান ব্যবহার করুন</span></button>
+      <p class="hint">মানচিত্রে চাপ দিয়ে পিন বসান, অথবা ডিভাইসের অবস্থান ব্যবহার করুন। শুধু মোটামুটি (~১ কিমি) এলাকা সংরক্ষণ করা হয়।</p>
+    </div>
+    <div id="picker" class="map picker" data-map data-lat="22.335109" data-lng="91.834073" data-zoom="12" data-lat-input="lat" data-lng-input="lng" data-where-input="where-point" role="application" aria-label="খোঁজার অবস্থান বাছাইয়ের মানচিত্র"></div>
+    <div class="grid three coords">
+      <div><label for="lat">অক্ষাংশ</label><input id="lat" type="text" inputmode="decimal" name="lat" value="22.335109"></div>
+      <div><label for="lng">দ্রাঘিমাংশ</label><input id="lng" type="text" inputmode="decimal" name="lng" value="91.834073"></div>
+      <div>
+        <label for="radius">দূরত্বের মধ্যে</label>
+        <select id="radius" name="radius">
+          <option value="1000">১ কিমি</option><option value="3000" selected>৩ কিমি</option><option value="10000">১০ কিমি</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</fieldset>
+
+    <details class="more-options">
+      <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/></svg><span>দামের উৎস ও বিভাগ</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div class="more-body">
+        <fieldset>
+          <legend>দামের উৎস</legend>
+          <div class="seg four">
+            <input type="radio" id="mode-all" name="mode" value="all" checked><label for="mode-all">সব</label><input type="radio" id="mode-local" name="mode" value="local"><label for="mode-local">স্থানীয় দোকান</label><input type="radio" id="mode-online" name="mode" value="online"><label for="mode-online">অনলাইন</label><input type="radio" id="mode-estimate" name="mode" value="estimate"><label for="mode-estimate">এআই অনুমান</label>
+          </div>
+        </fieldset>
+        
+
+<div class="field">
+  <label for="category">বিভাগ</label>
+  <select id="category" name="category">
+    <option value="">যেকোনো বিভাগ</option>
+    <option value="2">চাল ও শস্য</option>
+  </select>
+</div>
+
+      </div>
+    </details>
   </div>
 </form>
 
-  </aside>
-  
-  <section class="features" aria-labelledby="how-h">
+  </div>
+</section>
+<div class="wrap home-below">
+  <section class="sources" aria-labelledby="how-h">
     <h2 id="how-h">যেভাবে কাজ করে</h2>
-    <div class="feature"><h3>স্থানীয় দোকান</h3><p>দোকানদাররা নিজেরাই দাম দেন — অনলাইন স্টোর লাগে না। পুরো জেলা, একটি উপজেলা বা আপনার চারপাশে খুঁজুন, তারপর দোকানে গিয়ে কিনুন।</p></div>
-    <div class="feature"><h3>অনলাইন শপ</h3><p>অনলাইন শপের প্রকাশ্য পণ্য-পাতা থেকে নেওয়া দাম, কম দাম আগে, কেনার লিংকসহ। আপাতত ইলেকট্রনিক্স (স্টার টেক, টেক ল্যান্ড)।</p></div>
-    <div class="feature"><h3>এআই মূল্য অনুমান</h3><p>কাছের কোনো দোকানে দাম না থাকলে শুধু বাস্তব তথ্য — দূরের দোকানের দাম, অনলাইনের দাম ও একই ধরনের পণ্য — থেকে একটি মূল্য-পরিসর পান। তথ্য না থাকলে আন্দাজ নয়।</p></div>
+    <div class="source-grid">
+      <div class="source src-local">
+        <span class="source-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg></span>
+        <div><h3>স্থানীয় দোকান</h3><p>দোকানদাররা নিজেরাই দাম দেন — অনলাইন স্টোর লাগে না। পুরো জেলা, একটি উপজেলা বা আপনার চারপাশে খুঁজুন, তারপর দোকানে গিয়ে কিনুন।</p></div>
+      </div>
+      <div class="source src-online">
+        <span class="source-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5c-2.4-2.3-3.5-5.2-3.5-8.5s1.1-6.2 3.5-8.5Z"/></svg></span>
+        <div><h3>অনলাইন শপ</h3><p>অনলাইন শপের প্রকাশ্য পণ্য-পাতা থেকে নেওয়া দাম, কম দাম আগে, কেনার লিংকসহ: স্টার টেক, টেক ল্যান্ডের মতো শপ থেকে ইলেকট্রনিক্স, আর আগোরা থেকে নিত্যপ্রয়োজনীয় মুদি পণ্য।</p></div>
+      </div>
+      <div class="source src-estimate">
+        <span class="source-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 17h18"/><path d="M7 17v-4"/><path d="M17 17v-4"/><path d="M7 13h10"/><path d="M12 9.5V5"/><circle cx="12" cy="11" r="1.6"/></svg></span>
+        <div><h3>এআই মূল্য অনুমান</h3><p>কাছের কোনো দোকানে দাম না থাকলে শুধু বাস্তব তথ্য — দূরের দোকানের দাম, অনলাইনের দাম ও একই ধরনের পণ্য — থেকে একটি মূল্য-পরিসর পান। তথ্য না থাকলে আন্দাজ নয়।</p></div>
+      </div>
+    </div>
+  </section>
+  
+  <section class="owner-band" aria-labelledby="owner-h">
+    <div>
+      <h2 id="owner-h">দোকান আছে? ক্রেতারা যেখানে খোঁজেন, সেখানে আপনার দাম দিন।</h2>
+      <p>আপনার দোকানের দাম দিন, যাতে কাছের ক্রেতারা আপনাকে খুঁজে পান। বিনামূল্যে।</p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/vendor/signup"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg><span>দোকানদার অ্যাকাউন্ট খুলুন</span></a>
+      <a class="btn ghost" href="/vendor/login">লগ ইন</a>
+    </div>
   </section>
   
 </div>
-</div>
+
 
 </main>
-<footer class="site-footer">
-  <div class="wrap">
-    <p>পণ্যখোঁজ একটি মানুষ &#43; এআই এজেন্টের যৌথ প্রকল্প: ম্যাথিউ (anon14none) এআই কোডিং এজেন্টদের সঙ্গে মিলে এটি তৈরি করেছেন।</p>
-    <p>অনলাইনের দাম দোকানগুলোর প্রকাশ্য পণ্য-পাতা থেকে (তাদের robots.txt মেনে) নেওয়া হয় এবং দোকানের লিংক দেওয়া থাকে। কেনার আগে দোকানে দাম নিশ্চিত করুন।</p>
-    <p>মানচিত্রের তথ্য: © OpenStreetMap contributors</p>
-    <p>ডেমো মোড: “ডেমো” চিহ্নিত দোকান, দাম ও অনলাইন অফারগুলো কাল্পনিক।</p>
-  </div>
-</footer>
 </body>
 </html>

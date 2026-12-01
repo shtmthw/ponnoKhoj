@@ -44,6 +44,26 @@ type Descriptor struct {
 	BaseURL      string // the shop's origin; empty for the demo shop (configured)
 	AccessMethod string // official_api | affiliate_feed | structured_data | html | demo
 	Compliance   string // approved | pending_review | forbidden | demo
+	// PageQuery names the one query parameter a product page URL carries,
+	// for a shop that identifies products by it (Agora: prod_id); empty
+	// means product pages have no query string.
+	PageQuery string
+}
+
+// ProductPage reports whether raw is a plain product page URL of this shop:
+// on its origin, with no fragment, and no query string beyond PageQuery
+// set to a number.
+func (d Descriptor) ProductPage(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || d.BaseURL == "" || !strings.HasPrefix(raw, d.BaseURL+"/") || u.Fragment != "" || strings.Contains(raw, "#") {
+		return false
+	}
+	if u.RawQuery == "" {
+		return d.PageQuery == ""
+	}
+	q := u.Query()
+	return d.PageQuery != "" && len(q) == 1 && len(q[d.PageQuery]) == 1 && isDigits(q.Get(d.PageQuery)) &&
+		u.RawQuery == d.PageQuery+"="+q.Get(d.PageQuery)
 }
 
 // CanEnable reports whether the compliance decision allows turning the
@@ -57,6 +77,9 @@ const (
 	DemoShopID = "demoshop"
 	StarTechID = "startech"
 	TechlandID = "techland"
+	PCHouseID  = "pchouse"
+	CVillageID = "computervillage"
+	SkylandID  = "skyland"
 )
 
 // realShopInterval spaces requests to a real shop: one every five seconds,
@@ -65,7 +88,7 @@ const (
 const realShopInterval = 5 * time.Second
 
 // Catalog lists every source ponnoKhoj knows, with its compliance decision
-// (reviewed 2026-11-10, details in docs/sources.md). All sources are
+// (reviewed 2026-11-10 and 2026-11-29, details in docs/sources.md). All sources are
 // disabled unless named in SOURCES_ENABLED, and only approved (or demo)
 // sources can be named there.
 var Catalog = []Descriptor{
@@ -78,6 +101,21 @@ var Catalog = []Descriptor{
 	// string; the terms cover pricing, orders and warranty only. Read
 	// through product pages only, via schema.org JSON-LD.
 	{ID: TechlandID, Name: "Tech Land BD", BaseURL: "https://www.techlandbd.com", AccessMethod: "structured_data", Compliance: "approved"},
+	// robots.txt allows everything and publishes a sitemap; the terms cover
+	// orders, payment, delivery and warranty, nothing on automated access.
+	// Read through product pages only, via schema.org data.
+	{ID: PCHouseID, Name: "PC House", BaseURL: "https://www.pchouse.com.bd", AccessMethod: "structured_data", Compliance: "approved"},
+	// robots.txt allows product pages and disallows search, sort and account
+	// routes; the terms cover orders, payment and warranty only.
+	{ID: CVillageID, Name: "Computer Village", BaseURL: "https://www.computervillage.com.bd", AccessMethod: "structured_data", Compliance: "approved"},
+	// robots.txt allows product pages and disallows search, filter and
+	// account routes; the terms cover orders, payment and warranty only.
+	{ID: SkylandID, Name: "Skyland Computer BD", BaseURL: "https://www.skyland.com.bd", AccessMethod: "structured_data", Compliance: "approved"},
+	// Groceries. robots.txt allows everything; the terms cover orders,
+	// delivery and payment, nothing on automated access. Its product pages
+	// publish no schema.org data, so they are read through Agora's own
+	// markup (ADR 0018), approved by the owner on 2026-11-30.
+	{ID: AgoraID, Name: "Agora Superstores", BaseURL: "https://agorasuperstores.com", AccessMethod: "html", Compliance: "approved", PageQuery: "prod_id"},
 	// The terms forbid "data mining, robots, scrapers ... data gathering and
 	// extraction tools" and systematic retrieval into a database without
 	// written permission.
@@ -85,23 +123,40 @@ var Catalog = []Descriptor{
 	// The terms page answered 503 during review and robots.txt asks for a
 	// 20-second crawl delay; needs a completed review and owner approval.
 	{ID: "ultratech", Name: "Ultra Technology", BaseURL: "https://www.ultratech.com.bd", AccessMethod: "structured_data", Compliance: "pending_review"},
+	// The terms forbid using the site "to spam, phish, pharm, pretext,
+	// spider crawl, or scrape", and the footer calls scraping prohibited.
+	{ID: "pickaboo", Name: "Pickaboo", BaseURL: "https://www.pickaboo.com", AccessMethod: "html", Compliance: "forbidden"},
+	// The terms say "You must not: Republish material ... Reproduce,
+	// duplicate or copy material from Apple Gadgets"; showing its prices
+	// would need permission.
+	{ID: "applegadgets", Name: "Apple Gadgets", BaseURL: "https://www.applegadgetsbd.com", AccessMethod: "structured_data", Compliance: "forbidden"},
+	// The terms allow copies of site content only "for your personal,
+	// information and non-commercial use"; needs permission.
+	{ID: "gadgetandgear", Name: "Gadget & Gear", BaseURL: "https://gadgetandgear.com", AccessMethod: "structured_data", Compliance: "pending_review"},
 }
 
 // ProductPageSource reads a real shop's product pages (robots.txt checked
-// on every fetch by the Fetcher) and extracts the schema.org offer.
+// on every fetch by the Fetcher) and extracts the offer: the schema.org data
+// by default, or the shop's own markup for a shop that publishes none.
 type ProductPageSource struct {
 	id      string
 	origin  *url.URL
 	fetcher *Fetcher
+	parse   func(page []byte, pageURL *url.URL) (ParseResult, error)
 }
 
-// NewProductPageSource builds a page reader for the shop at baseURL.
+// NewProductPageSource builds a page reader for the shop at baseURL that
+// reads schema.org structured data.
 func NewProductPageSource(id, baseURL string, fetcher *Fetcher) (*ProductPageSource, error) {
+	return newPageSource(id, baseURL, fetcher, ParseProductPage)
+}
+
+func newPageSource(id, baseURL string, fetcher *Fetcher, parse func([]byte, *url.URL) (ParseResult, error)) (*ProductPageSource, error) {
 	origin, err := url.Parse(baseURL)
 	if err != nil || origin.Scheme != "https" || origin.Host == "" {
 		return nil, fmt.Errorf("sources: %s: base URL must be https", id)
 	}
-	return &ProductPageSource{id: id, origin: origin, fetcher: fetcher}, nil
+	return &ProductPageSource{id: id, origin: origin, fetcher: fetcher, parse: parse}, nil
 }
 
 // ID implements Source.
@@ -126,7 +181,7 @@ func (s *ProductPageSource) ReadPage(ctx context.Context, rawURL string) (ParseR
 	if err != nil {
 		return ParseResult{}, fmt.Errorf("source %s: %w", s.id, err)
 	}
-	res, err := ParseProductPage(body, page)
+	res, err := s.parse(body, page)
 	if err != nil {
 		return ParseResult{}, fmt.Errorf("source %s: parse: %w", s.id, err)
 	}
@@ -220,7 +275,11 @@ func NewRegistry(cfg RegistryConfig, flagged []string) (*Registry, error) {
 			// Each shop gets its own fetcher: no shared cookies, limits or
 			// breaker state across shops.
 			fetcher := NewFetcher(FetcherConfig{ContactURL: cfg.ContactURL, MinInterval: realShopInterval})
-			src, err := NewProductPageSource(d.ID, d.BaseURL, fetcher)
+			parse := ParseProductPage
+			if d.ID == AgoraID {
+				parse = ParseAgoraProductPage
+			}
+			src, err := newPageSource(d.ID, d.BaseURL, fetcher, parse)
 			if err != nil {
 				return nil, err
 			}

@@ -2,31 +2,31 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0b6e4f">
+<meta name="theme-color" content="#0b6e4f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
 <meta name="description" content="অনলাইনে, আপনার কাছের দোকানে পণ্যের দাম তুলনা করুন; কাছের কোনো দোকানে দাম না থাকলে তথ্যভিত্তিক অনুমান পান।">
-<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}'>
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"attributesToSettle":["class","width","height"]}'>
 <title>Rahim Store · পণ্যখোঁজ</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.cb9e212438ef.svg">
-<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.HASH.css">
+<link rel="preload" href="/static/fonts/anek-bangla-bengali.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.HASH.css">
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
-<script src="/static/vendor/leaflet/leaflet.HASH.js" defer></script>
 <script src="/static/app.HASH.js" defer></script>
 </head>
-<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors">
+<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css">
 <a class="skip" href="#main">মূল অংশে যান</a>
 <header class="site-header">
-  <div class="wrap">
-    <a class="logo" href="/" aria-label="পণ্যখোঁজ"><span class="logo-mark" aria-hidden="true">৳</span>পণ্যখোঁজ</a>
+  <div class="wrap header-row">
+    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">৳</span><span class="logo-word">পণ্যখোঁজ</span></a>
     <nav class="site-nav" aria-label="প্রধান মেনু">
-      <a href="/">খুঁজুন</a>
+      <a class="nav-search" href="/" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg><span>খুঁজুন</span></a>
       
-        <a href="/vendor/login">দোকানদারদের জন্য</a>
+        <a href="/vendor/login"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg><span class="nav-long">দোকানদারদের জন্য</span><span class="nav-short">দোকানদার</span></a>
       
     </nav>
-    <a class="lang" href="/lang?set=en&amp;next=%2fsearch%3fq%3drice" hreflang="en" lang="en">English</a>
+    <a class="lang" href="/lang?set=en&amp;next=%2fsearch%3fq%3drice" hreflang="en" lang="en"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h9"/><path d="M8.5 3v2c0 4-2 7-5 8.5"/><path d="M6 9c1 2 3 3.5 5.5 4"/><path d="m12 21 4-9 4 9"/><path d="M13.5 18h5"/></svg><span>English</span></a>
   </div>
 </header>
 <main id="main">
@@ -34,39 +34,50 @@
   
 <div class="wrap">
 
-<h1>Rahim Store <span class="badge demo">ডেমো</span></h1>
-<div class="card stack">
+<header class="shop-head">
+  <h1><span>Rahim Store</span><span class="badge demo">ডেমো</span></h1>
+  <p class="shop-addr"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></svg> 12 Station Road · <strong>কোতোয়ালী, চট্টগ্রাম</strong></p>
   
-  <p>12 Station Road<br><span class="muted">কোতোয়ালী, চট্টগ্রাম</span></p>
-  <p>ফোন: <a href="tel:&#43;880%201700-000000">&#43;880 1700-000000</a></p>
-  <p>খোলা থাকার সময়: 9–9</p>
-  <p><a class="btn" href="https://www.openstreetmap.org/directions?to=22.340000%2C91.830000#map=16/22.34000/91.83000" rel="noopener noreferrer" target="_blank">যাওয়ার পথ</a></p>
-  <div class="map" data-map data-lat="22.34" data-lng="91.83" data-zoom="16" data-markers="[{&#34;lat&#34;:22.34,&#34;lng&#34;:91.83,&#34;label&#34;:&#34;Rahim Store&#34;}]" role="application" aria-label="দোকানের অবস্থানের মানচিত্র"></div>
-</div>
-<section class="card" aria-labelledby="prices-h">
-  <h2 id="prices-h">এই দোকানের দাম</h2>
+  <ul class="shop-facts">
+    <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span><span class="sr-only">খোলা থাকার সময়: </span>9–9</span></li>
+    <li><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 3.5h3l1.8 4.6-2.2 1.4a11 11 0 0 0 6.4 6.4l1.4-2.2 4.6 1.8v3a2 2 0 0 1-2 2A16.5 16.5 0 0 1 3.5 5.5a2 2 0 0 1 2-2Z"/></svg><span><span class="sr-only">ফোন: </span>&#43;880 1700-000000</span></li>
+  </ul>
   
-  <div class="table-scroll"><table class="cards">
-    <thead><tr><th scope="col">পণ্য</th><th scope="col" class="num">দাম</th><th scope="col">হালনাগাদ</th><th scope="col"><span class="sr-only">কাজ</span></th></tr></thead>
-    <tbody>
-    
-      <tr>
-        <td class="lead"><a href="/search?product=1&amp;mode=all">মিনিকেট চাল ৫ কেজি</a>
-          
-          </td>
-        <td class="num end"><strong>৳৪০৫</strong></td>
-        <td class="grow" data-label="হালনাগাদ">২ ঘণ্টা আগে <span class="badge fresh">নতুন</span></td>
-        <td class="trail">
-          <details><summary class="small">এই দামের বিষয়ে অভিযোগ</summary>
-            
+  <div class="actions">
+    <a class="btn" href="https://www.openstreetmap.org/directions?to=22.340000%2C91.830000#map=16/22.34000/91.83000" rel="noopener noreferrer" target="_blank"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 19h6.5a3.5 3.5 0 0 0 0-7h-3a3.5 3.5 0 0 1 0-7H19"/><path d="m16 2 3 3-3 3"/></svg><span>যাওয়ার পথ</span></a>
+    <a class="btn secondary" href="tel:&#43;880%201700-000000"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5.5 3.5h3l1.8 4.6-2.2 1.4a11 11 0 0 0 6.4 6.4l1.4-2.2 4.6 1.8v3a2 2 0 0 1-2 2A16.5 16.5 0 0 1 3.5 5.5a2 2 0 0 1 2-2Z"/></svg><span>ফোন করুন</span></a>
+  </div>
+</header>
 
-<form class="stack" method="post" action="/report">
+<div class="shop-grid">
+  <section class="panel" aria-labelledby="prices-h">
+    <div class="panel-head">
+      <h2 id="prices-h"><span class="h-ico src-local"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg></span>এই দোকানের দাম</h2>
+      <span class="panel-count">১টি দাম</span>
+    </div>
+    
+    <div class="table-scroll"><table class="cards">
+      <thead><tr><th scope="col">পণ্য</th><th scope="col" class="num">দাম</th><th scope="col">হালনাগাদ</th><th scope="col"><span class="sr-only">কাজ</span></th></tr></thead>
+      <tbody>
+      
+        <tr>
+          <td class="lead"><a href="/search?product=1&amp;mode=all&amp;where=point&amp;lat=22.34&amp;lng=91.83">মিনিকেট চাল ৫ কেজি</a>
+            
+            </td>
+          <td class="num end"><strong class="price">৳৪০৫</strong></td>
+          <td class="grow" data-label="হালনাগাদ"><span class="fresh fresh">নতুন</span> <span class="muted small">২ ঘণ্টা আগে</span></td>
+          <td class="trail">
+            <details class="report-mini"><summary class="small"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>রিপোর্ট</span></summary>
+              
+
+<form class="stack report-form" method="post" action="/report">
   <input type="hidden" name="target" value="listing">
   <input type="hidden" name="id" value="11">
   <input type="hidden" name="shop" value="3">
   <div>
     <label for="reason-listing-11">কারণ</label>
     <select id="reason-listing-11" name="reason" required>
+      <option value="">— বেছে নিন —</option>
       <option value="wrong_price">দাম ভুল</option>
       <option value="closed">দোকান বন্ধ</option>
       <option value="fake">ভুয়া মনে হচ্ছে</option>
@@ -79,25 +90,33 @@
   <div><button class="btn secondary small" type="submit">অভিযোগ পাঠান</button></div>
 </form>
 
-          </details>
-        </td>
-      </tr>
+            </details>
+          </td>
+        </tr>
+      
+      </tbody>
+    </table></div>
     
-    </tbody>
-  </table></div>
-  
-</section>
-<section class="card" aria-labelledby="report-h">
-  <h2 id="report-h">এই দোকানের সমস্যা জানান</h2>
+  </section>
+
+  <div class="map-rail">
+    <div class="map" data-map data-lat="22.34" data-lng="91.83" data-zoom="16" data-markers="[{&#34;lat&#34;:22.34,&#34;lng&#34;:91.83,&#34;label&#34;:&#34;Rahim Store&#34;}]" role="application" aria-label="দোকানের অবস্থানের মানচিত্র"></div>
+  </div>
+
   
 
-<form class="stack" method="post" action="/report">
+  <details class="report-box">
+    <summary><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg><span>এই দোকানের সমস্যা জানান</span></summary>
+    
+
+<form class="stack report-form" method="post" action="/report">
   <input type="hidden" name="target" value="shop">
   <input type="hidden" name="id" value="3">
   <input type="hidden" name="shop" value="3">
   <div>
     <label for="reason-shop-3">কারণ</label>
     <select id="reason-shop-3" name="reason" required>
+      <option value="">— বেছে নিন —</option>
       <option value="wrong_price">দাম ভুল</option>
       <option value="closed">দোকান বন্ধ</option>
       <option value="fake">ভুয়া মনে হচ্ছে</option>
@@ -110,17 +129,10 @@
   <div><button class="btn secondary small" type="submit">অভিযোগ পাঠান</button></div>
 </form>
 
-</section>
+  </details>
+</div>
 </div>
 
 </main>
-<footer class="site-footer">
-  <div class="wrap">
-    <p>পণ্যখোঁজ একটি মানুষ &#43; এআই এজেন্টের যৌথ প্রকল্প: ম্যাথিউ (anon14none) এআই কোডিং এজেন্টদের সঙ্গে মিলে এটি তৈরি করেছেন।</p>
-    <p>অনলাইনের দাম দোকানগুলোর প্রকাশ্য পণ্য-পাতা থেকে (তাদের robots.txt মেনে) নেওয়া হয় এবং দোকানের লিংক দেওয়া থাকে। কেনার আগে দোকানে দাম নিশ্চিত করুন।</p>
-    <p>মানচিত্রের তথ্য: © OpenStreetMap contributors</p>
-    <p>ডেমো মোড: “ডেমো” চিহ্নিত দোকান, দাম ও অনলাইন অফারগুলো কাল্পনিক।</p>
-  </div>
-</footer>
 </body>
 </html>

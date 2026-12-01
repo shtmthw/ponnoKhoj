@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -103,6 +104,9 @@ type Product struct {
 	CategoryID int64           `json:"category_id"`
 	IsDemo     bool            `json:"is_demo"`
 	Score      float64         `json:"score,omitempty"`
+	// Related marks a suggestion: the product shares words with the query
+	// but is another kind of product than the one asked for.
+	Related bool `json:"related,omitempty"`
 }
 
 // LocalListing is one nearby shop's price.
@@ -142,7 +146,20 @@ type LocalResult struct {
 	Listings   []LocalListing
 	Total      int64
 	NextCursor string
+	// Nearest is set only when the scope has no listing at all: the closest
+	// shops listing the product anywhere (within NearestMaxM of the scope's
+	// point), nearest first, so an empty result still says where to go. Their
+	// distances are from the scope's point; for an area that point stands in
+	// for the area (see ResolvedPlace.Approximate).
+	Nearest []LocalListing
 }
+
+// The fallback for an empty local result: at most NearestLimit shops within
+// NearestMaxM.
+const (
+	NearestLimit = 3
+	NearestMaxM  = 60_000
+)
 
 // Offer is one cached online price.
 type Offer struct {
@@ -230,32 +247,46 @@ func decodeCursor(s string) (cursor, error) {
 	return c, nil
 }
 
-// maxCandidates is how many product matches are offered to choose from.
-const maxCandidates = 8
+// maxCandidates is how many product matches are offered to choose from:
+// enough for a whole product type ("laptop", "router") at once.
+const maxCandidates = 12
 
 // Candidates returns the catalog products matching free text, best first.
+// It searches with the query's folded key and its alternates (the unfolded
+// spelling, related kinds), then ranks the matches together. When nothing
+// of the kind the query names is in the catalog, the products returned are
+// only related to it, and each has Related set.
 func (s *Service) Candidates(ctx context.Context, q search.Query, categoryID *int64, limit int) ([]Product, error) {
 	if q.Empty() {
 		return nil, nil
 	}
-	rows, err := s.store.SearchProducts(ctx, db.SearchProductsParams{Key: q.Key, CategoryID: categoryID, MaxResults: 40})
-	if err != nil {
-		return nil, fmt.Errorf("pricefinder: search products: %w", err)
+	var cands []search.Candidate
+	byID := map[int64]db.SearchProductsRow{}
+	for _, via := range q.Searches() {
+		rows, err := s.store.SearchProducts(ctx, db.SearchProductsParams{Key: via.Key, CategoryID: categoryID, MaxResults: 40})
+		if err != nil {
+			return nil, fmt.Errorf("pricefinder: search products: %w", err)
+		}
+		for _, r := range rows {
+			qty := domain.Quantity{Value: r.Quantity, Unit: domain.Unit(r.Unit)}
+			var aliases []string
+			if r.AliasKeys != "" {
+				aliases = strings.Split(r.AliasKeys, "|")
+			}
+			cands = append(cands, search.Candidate{
+				ProductID: r.ID, Similarity: r.Similarity, Quantity: &qty,
+				NameEn: r.NameEn, NameBn: r.NameBn, Key: r.SearchKey, AliasKeys: aliases, Via: via,
+			})
+			byID[r.ID] = r
+		}
 	}
-	cands := make([]search.Candidate, 0, len(rows))
-	byID := make(map[int64]db.SearchProductsRow, len(rows))
-	for _, r := range rows {
-		qty := domain.Quantity{Value: r.Quantity, Unit: domain.Unit(r.Unit)}
-		cands = append(cands, search.Candidate{ProductID: r.ID, Similarity: r.Similarity, Quantity: &qty})
-		byID[r.ID] = r
-	}
-	search.Rank(q, cands)
+	cands = search.Rank(q, cands)
 	out := make([]Product, 0, min(len(cands), limit))
 	for _, c := range cands[:min(len(cands), limit)] {
 		r := byID[c.ProductID]
 		out = append(out, Product{
 			ID: r.ID, NameEn: r.NameEn, NameBn: r.NameBn, Brand: r.Brand, Model: r.Model,
-			Quantity: *c.Quantity, CategoryID: r.CategoryID, IsDemo: r.IsDemo, Score: search.Score(q, c),
+			Quantity: *c.Quantity, CategoryID: r.CategoryID, IsDemo: r.IsDemo, Score: search.Score(q, c), Related: c.Related,
 		})
 	}
 	return out, nil
@@ -281,9 +312,16 @@ func (s *Service) Search(ctx context.Context, req Request) (Response, error) {
 			return resp, err
 		}
 		resp.Selected = &p
-	case len(resp.Products) > 0:
+	case len(resp.Products) > 0 && !resp.Products[0].Related:
 		resp.Selected = &resp.Products[0]
+		if req.Mode == domain.ModeOnline {
+			if resp.Selected, err = s.preferSoldOnline(ctx, resp.Products); err != nil {
+				return resp, err
+			}
+		}
 	default:
+		// No match, or only related products ("laptop" when the catalog
+		// has laptop RAM but no laptop): nothing is picked for the shopper.
 		s.countSearch(ctx, req.Mode, nil, "no_match")
 		return resp, nil
 	}
@@ -321,6 +359,32 @@ func (s *Service) Search(ctx context.Context, req Request) (Response, error) {
 	return resp, nil
 }
 
+// preferSoldOnline picks, among the candidates tied for the best score, the
+// first one an enabled online source can be asked about. A generic product
+// and a branded one often tie ("soybean oil 5 l" is both the generic demo oil
+// with local listings and Fresh's 5 L bottle at Agora); on the online tab
+// the one with online prices is the useful answer. Without such a product,
+// or when a text-searching source covers everything, the best match stays.
+func (s *Service) preferSoldOnline(ctx context.Context, products []Product) (*Product, error) {
+	if s.cfg.SourcesEnabled == 0 || s.cfg.SearchSourcesEnabled > 0 {
+		return &products[0], nil
+	}
+	const tie = 1e-9
+	for i := range products {
+		if products[i].Score < products[0].Score-tie {
+			break
+		}
+		pages, err := s.store.CountProductSourceURLs(ctx, products[i].ID)
+		if err != nil {
+			return nil, fmt.Errorf("pricefinder: product pages: %w", err)
+		}
+		if pages > 0 {
+			return &products[i], nil
+		}
+	}
+	return &products[0], nil
+}
+
 // Product loads one active product.
 func (s *Service) Product(ctx context.Context, id int64) (Product, error) {
 	row, err := s.store.GetProduct(ctx, id)
@@ -340,9 +404,50 @@ func (s *Service) local(ctx context.Context, productID int64, place *ResolvedPla
 	if place == nil {
 		return &LocalResult{NeedsLocation: true, RadiusM: radius}, nil
 	}
+	var (
+		res *LocalResult
+		err error
+	)
 	if place.Kind != ScopePoint {
-		return s.localArea(ctx, productID, place, after)
+		res, err = s.localArea(ctx, productID, place, after)
+	} else {
+		res, err = s.localPoint(ctx, productID, place, radius, after)
 	}
+	if err != nil || res.Total > 0 || place.Point == nil {
+		return res, err
+	}
+	res.Nearest, err = s.nearest(ctx, productID, *place.Point)
+	return res, err
+}
+
+// nearest lists the closest shops that list a product, from a point.
+func (s *Service) nearest(ctx context.Context, productID int64, from geo.Point) ([]LocalListing, error) {
+	now := s.now()
+	rows, err := s.store.NearestListings(ctx, db.NearestListingsParams{
+		Lat: from.Lat, Lng: from.Lng, ProductID: productID, VisibleSince: now.Add(-s.cfg.Freshness.StaleFor),
+		MaxDistanceM: NearestMaxM, LimitN: NearestLimit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("pricefinder: nearest listings: %w", err)
+	}
+	out := make([]LocalListing, 0, len(rows))
+	for _, r := range rows {
+		p := geo.Point{Lat: r.Lat, Lng: r.Lng}
+		out = append(out, LocalListing{
+			ListingID: r.ListingID, Price: domain.Money(r.PricePoisha), InStock: r.InStock, UnderReview: r.AnomalyFlagged,
+			UpdatedAt: r.UpdatedAt, Freshness: s.cfg.Freshness.Of(r.UpdatedAt, now),
+			ShopID: r.ShopID, ShopName: r.ShopName, ShopAddress: r.ShopAddress, ShopPhone: r.ShopPhone,
+			Location: p, DistanceM: r.DistanceM, HasDistance: true,
+			AreaEn: r.AreaEn, AreaBn: r.AreaBn, ParentAreaEn: r.ParentAreaEn, ParentAreaBn: r.ParentAreaBn,
+			DirectionsURL: geo.DirectionsURL(p), IsDemo: r.IsDemo,
+		})
+	}
+	return out, nil
+}
+
+// localPoint lists the shops within a radius of an exact point, cheapest
+// first.
+func (s *Service) localPoint(ctx context.Context, productID int64, place *ResolvedPlace, radius int, after cursor) (*LocalResult, error) {
 	loc := place.Point
 	now := s.now()
 	visibleSince := now.Add(-s.cfg.Freshness.StaleFor)

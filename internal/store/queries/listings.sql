@@ -120,6 +120,39 @@ WHERE l.product_id = @product_id
   AND l.updated_at >= @visible_since
   AND (s.area_id = @area_id OR a.parent_id = @area_id);
 
+-- name: NearestListings :many
+-- When a scoped local search finds nothing: the nearest verified shops that
+-- list the product anywhere, by distance from the scope's point, within a
+-- cap. Shown separately and labelled with their distance, never mixed into
+-- the scoped results.
+SELECT l.id AS listing_id, l.price_poisha, l.in_stock, l.anomaly_flagged, l.updated_at,
+       s.id AS shop_id, s.name AS shop_name, s.address AS shop_address, s.phone AS shop_phone, s.is_demo,
+       ST_Y(s.location::geometry)::float8 AS lat, ST_X(s.location::geometry)::float8 AS lng,
+       ST_Distance(s.location, pk_point(@lat, @lng))::float8 AS distance_m,
+       a.name_en AS area_en, a.name_bn AS area_bn,
+       CASE WHEN a.kind = 'upazila' THEN COALESCE(pa.name_en, '') ELSE '' END AS parent_area_en,
+       CASE WHEN a.kind = 'upazila' THEN COALESCE(pa.name_bn, '') ELSE '' END AS parent_area_bn
+FROM listings l
+JOIN shops s ON s.id = l.shop_id
+JOIN areas a ON a.id = s.area_id
+LEFT JOIN areas pa ON pa.id = a.parent_id
+WHERE l.product_id = @product_id
+  AND s.status = 'verified' AND NOT s.auto_hidden AND NOT l.auto_hidden
+  AND l.updated_at >= @visible_since
+  AND ST_DWithin(s.location, pk_point(@lat, @lng), @max_distance_m::float8)
+ORDER BY distance_m, l.price_poisha, l.id
+LIMIT @limit_n::int;
+
+-- name: ConfirmShopListings :execrows
+-- The owner confirms every current price of a shop is still right: each
+-- listing's updated_at (its freshness) moves to now. Prices, stock and the
+-- anomaly review state are untouched; moderated (auto-hidden) listings stay
+-- as they are.
+UPDATE listings l
+SET updated_at = now()
+FROM shops s
+WHERE s.id = l.shop_id AND l.shop_id = @shop_id AND s.owner_id = @owner_id AND NOT l.auto_hidden;
+
 -- name: ListShopListingsPublic :many
 -- Shop detail page: what a shopper may see.
 SELECT l.id, l.product_id, l.price_poisha, l.in_stock, l.anomaly_flagged, l.updated_at,

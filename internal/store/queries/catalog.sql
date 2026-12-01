@@ -45,7 +45,10 @@ WITH matched AS (
     UNION
     SELECT a.product_id FROM product_aliases a WHERE @key::text <% a.alias_key
 )
-SELECT p.id, p.category_id, p.name_en, p.name_bn, p.brand, p.model, p.unit, p.quantity, p.is_demo,
+SELECT p.id, p.category_id, p.name_en, p.name_bn, p.brand, p.model, p.unit, p.quantity, p.is_demo, p.search_key,
+       -- The ranker reads the alias keys to tell what kind of product this
+       -- is when its name does not say ("Soundcore P30i": earbuds).
+       COALESCE((SELECT string_agg(a.alias_key, '|' ORDER BY a.id) FROM product_aliases a WHERE a.product_id = p.id), '')::text AS alias_keys,
        GREATEST(
            word_similarity(@key::text, p.search_key),
            COALESCE((SELECT max(word_similarity(@key::text, a.alias_key)) FROM product_aliases a WHERE a.product_id = p.id), 0)
@@ -54,8 +57,31 @@ FROM matched m
 JOIN products p ON p.id = m.id
 WHERE p.status = 'active'
   AND (sqlc.narg(category_id)::bigint IS NULL OR p.category_id = sqlc.narg(category_id)::bigint)
-ORDER BY similarity DESC, p.id
+-- Ties on word similarity are common (a brand alone matches every product of
+-- that brand equally); whole-key similarity then prefers the product whose
+-- model code is in the query ("logitech mk215" -> MK215, not B170).
+ORDER BY similarity DESC, similarity(@key::text, p.search_key) DESC, p.id
 LIMIT @max_results::int;
+
+-- name: ListProductKeySources :many
+-- Re-keying: every product with what its search key is built from.
+SELECT id, name_en, name_bn, brand, model, unit, quantity, search_key FROM products ORDER BY id;
+
+-- name: SetProductSearchKey :execrows
+UPDATE products SET search_key = @search_key WHERE id = @id AND search_key <> @search_key;
+
+-- name: ListAliasKeySources :many
+SELECT id, product_id, alias, alias_key FROM product_aliases ORDER BY id;
+
+-- name: SetAliasKey :execrows
+-- Re-keys one alias, unless another alias of the same product already has
+-- that key: the row is then redundant and the caller deletes it.
+UPDATE product_aliases a SET alias_key = @alias_key
+WHERE a.id = @id AND a.alias_key <> @alias_key
+  AND NOT EXISTS (SELECT 1 FROM product_aliases b WHERE b.product_id = a.product_id AND b.alias_key = @alias_key AND b.id <> a.id);
+
+-- name: DeleteProductAlias :exec
+DELETE FROM product_aliases WHERE id = @id;
 
 -- name: ListActiveProducts :many
 SELECT p.id, p.category_id, p.name_en, p.name_bn, p.brand, p.model, p.unit, p.quantity, c.name_en AS category_en

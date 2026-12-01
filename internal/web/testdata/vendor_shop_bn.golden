@@ -2,33 +2,33 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0b6e4f">
+<meta name="theme-color" content="#0b6e4f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
 <meta name="description" content="অনলাইনে, আপনার কাছের দোকানে পণ্যের দাম তুলনা করুন; কাছের কোনো দোকানে দাম না থাকলে তথ্যভিত্তিক অনুমান পান।">
-<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}'>
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"attributesToSettle":["class","width","height"]}'>
 <title>Rahim Store · পণ্যখোঁজ</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.cb9e212438ef.svg">
-<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.HASH.css">
+<link rel="preload" href="/static/fonts/anek-bangla-bengali.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.HASH.css">
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
-<script src="/static/vendor/leaflet/leaflet.HASH.js" defer></script>
 <script src="/static/app.HASH.js" defer></script>
 </head>
-<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors">
+<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css">
 <a class="skip" href="#main">মূল অংশে যান</a>
-<header class="site-header">
-  <div class="wrap">
-    <a class="logo" href="/" aria-label="পণ্যখোঁজ"><span class="logo-mark" aria-hidden="true">৳</span>পণ্যখোঁজ</a>
+<header class="site-header has-user">
+  <div class="wrap header-row">
+    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">৳</span><span class="logo-word">পণ্যখোঁজ</span></a>
     <nav class="site-nav" aria-label="প্রধান মেনু">
-      <a href="/">খুঁজুন</a>
+      <a class="nav-search" href="/" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg><span>খুঁজুন</span></a>
       
-        <a href="/vendor">আমার দোকান</a>
-        <a href="/admin">অ্যাডমিন</a>
-        <form class="inline" method="post" action="/vendor/logout"><button class="linklike" type="submit">লগ আউট</button></form>
+        <a href="/vendor"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg><span>আমার দোকান</span></a>
+        <a href="/admin"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>অ্যাডমিন</span></a>
+        <form class="inline" method="post" action="/vendor/logout"><button class="linklike" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg><span>লগ আউট</span></button></form>
       
     </nav>
-    <a class="lang" href="/lang?set=en&amp;next=%2fsearch%3fq%3drice" hreflang="en" lang="en">English</a>
+    <a class="lang" href="/lang?set=en&amp;next=%2fsearch%3fq%3drice" hreflang="en" lang="en"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h9"/><path d="M8.5 3v2c0 4-2 7-5 8.5"/><path d="M6 9c1 2 3 3.5 5.5 4"/><path d="m12 21 4-9 4 9"/><path d="M13.5 18h5"/></svg><span>English</span></a>
   </div>
 </header>
 <main id="main">
@@ -36,40 +36,91 @@
   
 <div class="wrap">
 
-<p class="back-link"><a href="/vendor">আমার দোকানে ফিরুন</a></p>
+<p class="back-link"><a href="/vendor"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg><span>আমার দোকানে ফিরুন</span></a></p>
 <div class="page-head">
   <div>
     <h1>Rahim Store</h1>
     <p><span class="badge pending">যাচাইয়ের অপেক্ষায়</span>
-      <span class="muted">যাচাইয়ের অপেক্ষায়। দোকান যাচাই হলে আপনার দাম খোঁজায় দেখা যাবে।</span></p>
+      <span class="muted small">যাচাইয়ের অপেক্ষায়। দোকান যাচাই হলে আপনার দাম খোঁজায় দেখা যাবে।</span></p>
   </div>
   <div class="actions page-actions">
-    <a class="btn secondary" href="/vendor/shops/3/edit">দোকানের তথ্য সম্পাদনা</a>
-    <a class="btn secondary" href="/shops/3">পাবলিক পেজ দেখুন</a>
+    <a class="btn secondary" href="/vendor/shops/3/edit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg><span>দোকানের তথ্য সম্পাদনা</span></a>
+    <a class="btn ghost" href="/shops/3"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/></svg><span>পাবলিক পেজ দেখুন</span></a>
   </div>
 </div>
 
 
-<section class="card" aria-labelledby="bulk-result-h">
+<section class="panel" aria-labelledby="bulk-result-h">
   <h2 id="bulk-result-h">আপলোডের ফলাফল</h2>
   
   <p>৩টি দাম সংরক্ষিত হয়েছে। এর মধ্যে ১টি অস্বাভাবিক মনে হওয়ায় যাচাইয়ের জন্য চিহ্নিত।</p>
   
-  <table>
+  <div class="table-scroll"><table>
     <thead><tr><th scope="col">লাইন</th><th scope="col">সমস্যা</th><th scope="col">মান</th></tr></thead>
     <tbody><tr><td>৪</td><td>দাম পড়া যায়নি</td><td>free</td></tr></tbody>
-  </table>
+  </table></div>
   
 </section>
 
 
-<section class="card stack" aria-labelledby="add-h">
+
+
+<section class="panel" aria-labelledby="listings-h">
+  <div class="panel-head">
+    <h2 id="listings-h"><span class="h-ico src-local"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg></span>আপনার দেওয়া দাম</h2>
+    <span class="panel-count">১টি দাম</span>
+  </div>
+  
+  <div class="table-scroll"><table class="cards listings">
+    <thead><tr><th scope="col">পণ্য</th><th scope="col">দাম</th><th scope="col">হালনাগাদ</th><th scope="col"><span class="sr-only">কাজ</span></th></tr></thead>
+    <tbody>
+    
+
+<tr id="listing-11">
+  <td class="lead full">মিনিকেট চাল ৫ কেজি <span class="small muted">#1</span>
+    
+    <span class="badge review">দাম যাচাইাধীন</span>
+    </td>
+  <td class="full">
+    <form class="actions listing-form" method="post" action="/vendor/shops/3/listings"
+      hx-post="/vendor/shops/3/listings" hx-target="closest tr" hx-swap="outerHTML">
+      <input type="hidden" name="product" value="1">
+      <input type="hidden" name="row" value="1">
+      <label class="sr-only" for="price-11">দাম</label>
+      <span class="money-input"><input id="price-11" type="text" inputmode="decimal" name="price" value="405" required class="narrow"></span>
+      <label class="small"><input type="checkbox" name="in_stock" value="1" checked> স্টকে আছে</label>
+      <button class="btn small secondary" type="submit">সংরক্ষণ করুন</button>
+      <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      
+    </form>
+  </td>
+  <td class="grow" data-label="হালনাগাদ"><span class="fresh fresh">নতুন</span> <span class="muted small">২ ঘণ্টা আগে</span></td>
+  <td class="trail">
+    <details class="confirm">
+      <summary class="small">মুছুন</summary>
+      <form method="post" action="/vendor/listings/11/delete" hx-post="/vendor/listings/11/delete" hx-target="closest tr" hx-swap="outerHTML">
+        <input type="hidden" name="shop" value="3">
+        <span class="small muted">এই দাম মুছবেন?</span>
+        <button class="btn danger solid small" type="submit">হ্যাঁ, মুছুন</button>
+      </form>
+    </details>
+  </td>
+</tr>
+
+
+    </tbody>
+  </table></div>
+  
+</section>
+
+<section class="panel stack" aria-labelledby="add-h">
   <h2 id="add-h">দাম যোগ বা হালনাগাদ করুন</h2>
   <form method="get" action="/vendor/shops/3" class="stack">
     <label for="pq">পণ্য খুঁজুন</label>
-    <div class="query-row">
+    <div class="qbox">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg>
       <input id="pq" type="search" name="pq" value="rice" maxlength="200" autocomplete="off" enterkeyhint="search"
-        hx-get="/vendor/shops/3/products" hx-trigger="input changed delay:300ms, search" hx-target="#product-options">
+        hx-get="/vendor/shops/3/products" hx-trigger="input changed delay:300ms, search" hx-target="#product-options" hx-select="#product-options > *">
       <button class="btn secondary" type="submit">খুঁজুন</button>
     </div>
   </form>
@@ -78,14 +129,14 @@
 <div id="product-options" aria-live="polite">
   
     
-    <ul class="results">
+    <ul class="pick-list">
     
       <li>
-        <div>মিনিকেট চাল ১ কেজি <span class="small muted">#2</span></div>
+        <div class="pick-name">মিনিকেট চাল ১ কেজি <span class="small muted">#2</span></div>
         <form class="actions" method="post" action="/vendor/shops/3/listings">
           <input type="hidden" name="product" value="2">
           <label class="sr-only" for="new-price-2">দাম</label>
-          <input id="new-price-2" type="text" inputmode="decimal" name="price" placeholder="দাম (৳)" required class="narrow">
+          <span class="money-input"><input id="new-price-2" type="text" inputmode="decimal" name="price" placeholder="দাম (৳)" required class="narrow"></span>
           <input type="hidden" name="in_stock" value="1">
           <button class="btn small" type="submit">দাম দিন</button>
         </form>
@@ -96,60 +147,23 @@
   
 </div>
 
-  <p class="small">পণ্যটি ক্যাটালগে নেই? <a href="/vendor/products/new?shop=3">নতুন পণ্য প্রস্তাব করুন</a></p>
+  <p class="small muted">পণ্যটি ক্যাটালগে নেই? <a href="/vendor/products/new?shop=3">নতুন পণ্য প্রস্তাব করুন</a></p>
 </section>
 
-<section class="card" aria-labelledby="listings-h">
-  <h2 id="listings-h">আপনার দেওয়া দাম</h2>
-  
-  <div class="table-scroll"><table class="cards">
-    <thead><tr><th scope="col">পণ্য</th><th scope="col">দাম</th><th scope="col">হালনাগাদ</th><th scope="col"><span class="sr-only">কাজ</span></th></tr></thead>
-    <tbody>
-    
-      <tr>
-        <td class="lead full">মিনিকেট চাল ৫ কেজি <span class="small muted">#1</span>
-          
-          <span class="badge review">দাম যাচাইাধীন</span>
-          </td>
-        <td class="full">
-          <form class="actions" method="post" action="/vendor/shops/3/listings">
-            <input type="hidden" name="product" value="1">
-            <label class="sr-only" for="price-11">দাম</label>
-            <input id="price-11" type="text" inputmode="decimal" name="price" value="405.00" required class="narrow">
-            <label class="small"><input type="checkbox" name="in_stock" value="1" checked> স্টকে আছে</label>
-            <button class="btn small secondary" type="submit">সংরক্ষণ করুন</button>
-          </form>
-        </td>
-        <td class="grow" data-label="হালনাগাদ">২ ঘণ্টা আগে <span class="badge fresh">নতুন</span></td>
-        <td class="trail"><form method="post" action="/vendor/listings/11/delete"><input type="hidden" name="shop" value="3"><button class="btn danger small" type="submit">মুছুন</button></form></td>
-      </tr>
-    
-    </tbody>
-  </table></div>
-  
-</section>
-
-<section class="card stack" aria-labelledby="bulk-h">
-  <h2 id="bulk-h">একসঙ্গে অনেক দাম (CSV)</h2>
+<section class="panel stack" aria-labelledby="bulk-h">
+  <h2 id="bulk-h"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg> একসঙ্গে অনেক দাম (CSV)</h2>
   <p>product_id, price এবং (ঐচ্ছিক) in_stock কলামসহ একটি CSV আপলোড করুন। সর্বোচ্চ ২০০০টি সারি। পণ্যের আইডি ডাউনলোডযোগ্য পণ্য-তালিকায় আছে।</p>
+  <p><a class="btn ghost small" href="/vendor/catalog.csv"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span>পণ্যের তালিকা ডাউনলোড (CSV)</span></a></p>
   <pre class="small">product_id,price,in_stock
 1,405,yes
 9,178.50,no</pre>
   <form method="post" action="/vendor/shops/3/bulk" enctype="multipart/form-data" class="stack">
     <div><label for="csv">CSV ফাইল</label><input id="csv" type="file" name="csv" accept=".csv,text/csv" required></div>
-    <div><button class="btn" type="submit">আপলোড</button></div>
+    <div><button class="btn" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span>আপলোড</span></button></div>
   </form>
 </section>
 </div>
 
 </main>
-<footer class="site-footer">
-  <div class="wrap">
-    <p>পণ্যখোঁজ একটি মানুষ &#43; এআই এজেন্টের যৌথ প্রকল্প: ম্যাথিউ (anon14none) এআই কোডিং এজেন্টদের সঙ্গে মিলে এটি তৈরি করেছেন।</p>
-    <p>অনলাইনের দাম দোকানগুলোর প্রকাশ্য পণ্য-পাতা থেকে (তাদের robots.txt মেনে) নেওয়া হয় এবং দোকানের লিংক দেওয়া থাকে। কেনার আগে দোকানে দাম নিশ্চিত করুন।</p>
-    <p>মানচিত্রের তথ্য: © OpenStreetMap contributors</p>
-    <p>ডেমো মোড: “ডেমো” চিহ্নিত দোকান, দাম ও অনলাইন অফারগুলো কাল্পনিক।</p>
-  </div>
-</footer>
 </body>
 </html>

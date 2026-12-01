@@ -4,13 +4,13 @@
 <div class="page-head">
   <div><h1>{{$L.T "vendor.dashboard"}}</h1><p class="muted small">{{$L.T "vendor.signed_in_as" .User.Email}}</p></div>
   <div class="actions page-actions">
-    <a class="btn" href="/vendor/shops/new">{{$L.T "vendor.add_shop"}}</a>
-    <a class="btn secondary" href="/vendor/products/new">{{$L.T "vendor.propose_product"}}</a>
-    <a class="btn secondary" href="/vendor/catalog.csv">{{$L.T "vendor.download_catalog"}}</a>
+    <a class="btn{{if $d.Shops}} secondary{{end}}" href="/vendor/shops/new">{{template "ico" "plus"}}<span>{{$L.T "vendor.add_shop"}}</span></a>
+    <a class="btn secondary" href="/vendor/products/new">{{template "ico" "box"}}<span>{{$L.T "vendor.propose_product"}}</span></a>
+    <a class="btn ghost" href="/vendor/catalog.csv">{{template "ico" "download"}}<span>{{$L.T "vendor.download_catalog"}}</span></a>
   </div>
 </div>
-<section class="card" aria-labelledby="shops-h">
-  <h2 id="shops-h">{{$L.T "vendor.your_shops"}}</h2>
+<section class="panel" aria-labelledby="shops-h">
+  <div class="panel-head"><h2 id="shops-h"><span class="h-ico src-local">{{template "ico" "store"}}</span>{{$L.T "vendor.your_shops"}}</h2></div>
   {{if $d.Shops}}
   <div class="table-scroll"><table class="cards">
     <thead><tr><th scope="col">{{$L.T "table.shop"}}</th><th scope="col">{{$L.T "table.status"}}</th><th scope="col" class="num">{{$L.T "table.listings"}}</th><th scope="col"><span class="sr-only">{{$L.T "table.actions"}}</span></th></tr></thead>
@@ -19,13 +19,15 @@
       <tr>
         <td class="lead"><strong>{{.Name}}</strong><br><span class="small muted">{{.Address}} · {{$L.Name .AreaEn .AreaBn}}</span></td>
         <td><span class="badge {{.Status}}">{{$L.T (printf "status.%s" .Status)}}</span>{{if .AutoHidden}} <span class="badge hidden">{{$L.T "status.auto_hidden"}}</span>{{end}}</td>
-        <td class="num" data-label="{{$L.T "table.listings"}}">{{$L.Num .ListingCount}}</td>
-        <td class="end"><a class="btn small secondary" href="/vendor/shops/{{.ID}}">{{$L.T "vendor.manage"}}</a></td>
+        <td class="num" data-label="{{$L.T "table.listings"}}">{{$L.Num .ListingCount}}{{if gt .OutdatedCount 0}} <span class="badge stale">{{$L.T "vendor.outdated_count" ($L.Num .OutdatedCount)}}</span>{{end}}</td>
+        <td class="end"><a class="btn small{{if not (gt .OutdatedCount 0)}} secondary{{end}}" href="/vendor/shops/{{.ID}}">{{if gt .OutdatedCount 0}}{{$L.T "vendor.update_prices"}}{{else}}{{$L.T "vendor.manage"}}{{end}}</a></td>
       </tr>
     {{end}}
     </tbody>
   </table></div>
-  {{else}}<p>{{$L.T "vendor.no_shops"}}</p>{{end}}
+  {{else}}
+  <div class="empty">{{template "ico" "store"}}<p>{{$L.T "vendor.no_shops"}}</p><p class="actions"><a class="btn" href="/vendor/shops/new">{{template "ico" "plus"}}<span>{{$L.T "vendor.add_shop"}}</span></a></p></div>
+  {{end}}
 </section>
 </div>
 {{end}}

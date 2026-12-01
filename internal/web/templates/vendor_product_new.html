@@ -22,7 +22,7 @@
       </select></div>
     <div><label for="size">{{$L.T "propose.size"}} <span class="hint">{{$L.T "propose.size_hint"}}</span></label><input id="size" type="text" name="size" value="{{$d.Size}}" maxlength="30" required></div>
   </div>
-  <div class="actions"><button class="btn" type="submit">{{$L.T "propose.submit"}}</button> <a href="/vendor">{{$L.T "form.cancel"}}</a></div>
+  <div class="actions"><button class="btn" type="submit">{{$L.T "propose.submit"}}</button> <a href="{{if $d.ShopID}}/vendor/shops/{{$d.ShopID}}{{else}}/vendor{{end}}">{{$L.T "form.cancel"}}</a></div>
 </form>
 </div>
 {{end}}

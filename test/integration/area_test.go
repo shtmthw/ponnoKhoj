@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shtmthw/ponnoKhoj/internal/auth"
 	"github.com/shtmthw/ponnoKhoj/internal/domain"
+	"github.com/shtmthw/ponnoKhoj/internal/estimate"
 	"github.com/shtmthw/ponnoKhoj/internal/geo"
 	"github.com/shtmthw/ponnoKhoj/internal/jobs"
 	"github.com/shtmthw/ponnoKhoj/internal/observability"
@@ -168,7 +170,7 @@ func TestAreaSearchThroughHTTP(t *testing.T) {
 	}
 	// The exact-location mode keeps the radius and offers to change it.
 	_, body, _ = b.get(fmt.Sprintf("/search?q=scope+rice&mode=local&where=point&lat=%f&lng=%f&radius=1000", w.center.Lat, w.center.Lng))
-	if !strings.Contains(body, "Shops within 1.0 km of your location") || !strings.Contains(body, "City Store") || strings.Contains(body, "Upazila Store") || !strings.Contains(body, "radius=25000") {
+	if !strings.Contains(body, "Shops within 1 km of your location") || !strings.Contains(body, "City Store") || strings.Contains(body, "Upazila Store") || !strings.Contains(body, "radius=25000") {
 		t.Error("point page wrong (scope text, radius filter or radius links)")
 	}
 	// HTMX upazila options for a district.
@@ -292,7 +294,7 @@ func TestReferenceCatalogSeed(t *testing.T) {
 	}
 	for range 2 {
 		n, err := seed.Catalog(ctx, st, cats)
-		if err != nil || n != 20 {
+		if err != nil || n != 66 {
 			t.Fatalf("catalog seed = %d, %v", n, err)
 		}
 	}
@@ -300,8 +302,8 @@ func TestReferenceCatalogSeed(t *testing.T) {
 	if err := st.Pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM products WHERE NOT is_demo AND brand <> ''), (SELECT count(*) FROM product_source_urls)`).Scan(&products, &pages); err != nil {
 		t.Fatal(err)
 	}
-	if products != 20 || pages != 40 {
-		t.Errorf("seeded %d products and %d pages, want 20 and 40", products, pages)
+	if products != 66 || pages != 211 {
+		t.Errorf("seeded %d products and %d pages, want 66 and 211", products, pages)
 	}
 	srcs, _ := st.ListSources(ctx)
 	for _, s := range srcs {
@@ -314,10 +316,52 @@ func TestReferenceCatalogSeed(t *testing.T) {
 	}
 	// The catalog is searchable in both languages and by alias.
 	f := finder(st, 20)
-	for q, want := range map[string]string{"archer c6": "Archer C6 AC1200 Gigabit Router", "রাউটার আর্চার": "Archer C6 AC1200 Gigabit Router", "pendrive 32gb": "Cruzer Glide 32GB USB 3.0 Pendrive", "zolo 20000mah": "Zolo 20000mAh 22.5W Power Bank"} {
+	for q, want := range map[string]string{"archer c6": "Archer C6 AC1200 Gigabit Router", "রাউটার আর্চার": "Archer C6 AC1200 Gigabit Router", "pendrive 32gb": "Cruzer Glide 32GB USB 3.0 Pendrive", "zolo 20000mah": "Zolo 20000mAh 22.5W Power Bank",
+		// A brand alone matches every product of that brand equally; the
+		// model in the query must still win the tie.
+		"logitech mk215": "MK215 Wireless Keyboard Mouse Combo", "archer c64": "Archer C64 AC1200 Gigabit Router", "qcy t13": "T13",
+		// Synonyms in English, Banglish and Bangla meet on one word.
+		"flash drive 32gb": "Cruzer Glide 32GB USB 3.0 Pendrive", "পেনড্রাইভ ৩২ জিবি": "Cruzer Glide 32GB USB 3.0 Pendrive",
+		"tp-link archer c80": "Archer C80 AC1900 Gigabit Router", "laptop ram": "8GB DDR4 3200MHz Laptop RAM",
+		"hp victus fb3180ax": "Victus 15-fb3180AX Ryzen 7 7445H RTX 3050 Gaming Laptop", "macbook": "MacBook Air M2 13.6-inch",
+		// Groceries (Agora), in English, Banglish and Bangla.
+		"soybean oil 5 litre": "Soyabean Oil 5 L", "সয়াবিন তেল ২ লিটার": "Soyabean Oil 2 L", "মসুর ডাল": "Masoor Dal 1 kg",
+		"teer chini": "Sugar 1 kg", "pran miniket chal": "Miniket Rice 5 kg", "lobon": "Salt 1 kg"} {
 		got, err := f.Candidates(ctx, search.ParseQuery(q), nil, 3)
 		if err != nil || len(got) == 0 || got[0].NameEn != want {
 			t.Errorf("search %q = %+v, %v; want %q first", q, got, err, want)
+		}
+	}
+	// A product type finds products of that type, not products that only
+	// mention it: "laptop" is laptops, never laptop RAM.
+	for _, q := range []string{"laptop", "laptops", "ল্যাপটপ", "notebook"} {
+		got, err := f.Candidates(ctx, search.ParseQuery(q), nil, 20)
+		if err != nil || len(got) != 10 {
+			t.Errorf("search %q found %d products (%v), want the 10 laptops", q, len(got), err)
+		}
+		for _, p := range got {
+			if p.CategoryID != cats["laptops"] || p.Related {
+				t.Errorf("search %q offered %q", q, p.NameEn)
+			}
+		}
+	}
+	for q, kind := range map[string]string{"earphone": "audio", "tws": "audio", "headphones": "audio", "router": "networking", "mouse": "computer-accessories",
+		"চাল": "rice-grains", "tel": "cooking-oil", "cha": "beverages"} {
+		got, err := f.Candidates(ctx, search.ParseQuery(q), nil, 20)
+		if err != nil || len(got) == 0 {
+			t.Errorf("search %q found nothing (%v)", q, err)
+		}
+		for _, p := range got {
+			if p.CategoryID != cats[kind] {
+				t.Errorf("search %q offered %q", q, p.NameEn)
+			}
+		}
+	}
+	// Trigram look-alikes are not matches: "charger" is not "chaul", "phone"
+	// is not "headphones", "mobile" is not a "USB Mobile Disk".
+	for _, q := range []string{"charger", "phone", "mobile"} {
+		if got, err := f.Candidates(ctx, search.ParseQuery(q), nil, 20); err != nil || len(got) != 0 {
+			t.Errorf("search %q = %+v, %v; want nothing", q, got, err)
 		}
 	}
 }
@@ -347,5 +391,59 @@ func TestShopDescription(t *testing.T) {
 	// District-level registration ("city area not listed") is accepted.
 	if !strings.Contains(body, "Described Store") || !strings.Contains(body, "Chattogram") {
 		t.Error("district-level shop missing from the queue")
+	}
+}
+
+// With both the demo catalog (generic, local listings) and the reference
+// catalog (branded, online pages) loaded, a generic and a branded product
+// tie for "soybean oil 5 l". The online tab picks the one an online shop
+// sells; the other tabs keep the best match, so the demo examples still open
+// the product with local listings.
+func TestOnlineTabPrefersProductsSoldOnline(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := openStore(t, newDB(t, true))
+	authSvc, err := auth.NewService(st, auth.Config{SessionTTL: time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := seed.Demo(ctx, st, authSvc, seed.DemoOptions{AdminPassword: testPassword, VendorPassword: testPassword}); err != nil {
+		t.Fatal(err)
+	}
+	cats, err := seed.Categories(ctx, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := seed.Catalog(ctx, st, cats); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpsertSource(ctx, db.UpsertSourceParams{ID: sources.AgoraID, Name: "Agora Superstores", BaseUrl: "https://agorasuperstores.com", AccessMethod: "html", ComplianceStatus: "approved", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	est := estimate.NewService(st, estimate.DefaultParams(), time.Hour, nil, observability.NewMetrics(), quietLog())
+	f := pricefinder.NewService(st, est, noEnqueue{}, pricefinder.Config{
+		DefaultRadiusM: 3000, MaxRadiusM: 25000, Freshness: domain.DefaultFreshnessPolicy(),
+		OfferCacheTTL: time.Hour, OfferMaxAge: 24 * time.Hour, PageSize: 20, SourcesEnabled: 1,
+	}, observability.NewMetrics(), quietLog())
+	selected := func(q string, mode domain.Mode) (string, bool) {
+		t.Helper()
+		resp, err := f.Search(ctx, pricefinder.Request{Query: q, Mode: mode})
+		if err != nil || resp.Selected == nil {
+			t.Fatalf("search %q (%s): %+v, %v", q, mode, resp.Selected, err)
+		}
+		return resp.Selected.Brand + " " + resp.Selected.NameEn, resp.Selected.IsDemo
+	}
+	if name, demo := selected("soyabean oil 5 liter", domain.ModeOnline); demo || name != "Fresh Soyabean Oil 5 L" {
+		t.Errorf("online tab picked %q (demo %v), want the oil sold online", name, demo)
+	}
+	if name, demo := selected("সয়াবিন তেল ৫ লিটার", domain.ModeOnline); demo || name != "Fresh Soyabean Oil 5 L" {
+		t.Errorf("online tab (Bangla) picked %q (demo %v)", name, demo)
+	}
+	// The local tab and the demo example keep the product with local listings.
+	if _, demo := selected("soyabean oil 5 liter", domain.ModeLocal); !demo {
+		t.Error("local tab no longer picks the product with local listings")
+	}
+	if _, demo := selected("miniket rice 5 kg", domain.ModeAll); !demo {
+		t.Error("the demo example search no longer opens the demo product")
 	}
 }

@@ -623,3 +623,17 @@ func TestDescriptorCanEnable(t *testing.T) {
 		}
 	}
 }
+
+// Titles some shops publish HTML-escaped inside JSON-LD are decoded once.
+func TestTitleEntitiesDecoded(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"Logitech MK215 Wireless Keyboard &amp; Mouse Combo": "Logitech MK215 Wireless Keyboard & Mouse Combo",
+		"AOC 24G11E2 23.8&quot; 180Hz Monitor":               `AOC 24G11E2 23.8" 180Hz Monitor`,
+		"Plain  title":                                       "Plain title",
+	} {
+		if got := cleanTitle(in); got != want {
+			t.Errorf("cleanTitle(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

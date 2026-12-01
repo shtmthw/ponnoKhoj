@@ -3,8 +3,6 @@ package seed
 import (
 	"encoding/json"
 	"os"
-	"path"
-	"strings"
 	"testing"
 
 	"github.com/shtmthw/ponnoKhoj/internal/domain"
@@ -33,7 +31,7 @@ func TestCatalogMatchesObservedTitles(t *testing.T) {
 	if err := json.Unmarshal(raw, &fixture); err != nil {
 		t.Fatal(err)
 	}
-	slugOf := func(p CatalogProduct) string { return path.Base(p.Pages[sources.TechlandID]) }
+	keyOf := func(p CatalogProduct) string { return p.NameEn }
 	toMatch := func(p CatalogProduct) matching.Product {
 		q := search.ParseQuery(p.Size).Quantity
 		return matching.Product{NameEn: p.NameEn, NameBn: p.NameBn, Brand: p.Brand, Model: p.Model, Quantity: *q}
@@ -42,7 +40,7 @@ func TestCatalogMatchesObservedTitles(t *testing.T) {
 		t.Errorf("catalog has %d products", len(products))
 	}
 	for _, p := range products {
-		titles, ok := fixture.Titles[slugOf(p)]
+		titles, ok := fixture.Titles[keyOf(p)]
 		if !ok {
 			t.Errorf("%s: no observed titles in the fixture", p.NameEn)
 			continue
@@ -53,10 +51,10 @@ func TestCatalogMatchesObservedTitles(t *testing.T) {
 			}
 		}
 		for _, other := range products {
-			if slugOf(other) == slugOf(p) {
+			if keyOf(other) == keyOf(p) {
 				continue
 			}
-			for source, title := range fixture.Titles[slugOf(other)] {
+			for source, title := range fixture.Titles[keyOf(other)] {
 				if c := matching.Confidence(toMatch(p), title); c >= matching.MinConfidence {
 					t.Errorf("%s wrongly matches %s's %s title %q (confidence %.2f)", p.NameEn, other.NameEn, source, title, c)
 				}
@@ -75,9 +73,9 @@ func TestCatalogIsWellFormed(t *testing.T) {
 	for _, c := range baseCategories {
 		cats[c.Slug] = true
 	}
-	bases := map[string]string{}
+	shops := map[string]sources.Descriptor{}
 	for _, d := range sources.Catalog {
-		bases[d.ID] = d.BaseURL
+		shops[d.ID] = d
 	}
 	seen := map[string]bool{}
 	for _, p := range products {
@@ -91,13 +89,41 @@ func TestCatalogIsWellFormed(t *testing.T) {
 			t.Errorf("%s has no product pages", p.NameEn)
 		}
 		for id, u := range p.Pages {
-			if bases[id] == "" || !strings.HasPrefix(u, bases[id]+"/") || strings.ContainsAny(u, "?#") {
+			if d, ok := shops[id]; !ok || d.Compliance != "approved" || !d.ProductPage(u) {
 				t.Errorf("%s: page %q is not a plain product page of %s", p.NameEn, u, id)
 			}
 			if seen[u] {
 				t.Errorf("page %s is used twice", u)
 			}
 			seen[u] = true
+		}
+	}
+}
+
+// Search tells products apart by kind ("laptop" must not answer with laptop
+// RAM), so every catalog product needs a kind the search vocabulary knows,
+// from its name or its aliases.
+func TestCatalogKindsAreKnown(t *testing.T) {
+	t.Parallel()
+	products, err := ReferenceCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	kindOf := func(nameEn, nameBn string, aliases []string) []string {
+		keys := make([]string, 0, len(aliases))
+		for _, a := range aliases {
+			keys = append(keys, search.AliasKey(a))
+		}
+		return search.ProductKinds(nameEn, nameBn, keys)
+	}
+	for _, p := range products {
+		if len(kindOf(p.NameEn, p.NameBn, p.Aliases)) == 0 {
+			t.Errorf("reference product %q has no kind the search vocabulary knows", p.NameEn)
+		}
+	}
+	for _, p := range DemoCatalog {
+		if len(kindOf(p.NameEn, p.NameBn, p.Aliases)) == 0 {
+			t.Errorf("demo product %q has no kind the search vocabulary knows", p.NameEn)
 		}
 	}
 }

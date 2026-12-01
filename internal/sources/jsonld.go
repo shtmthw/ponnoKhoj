@@ -253,6 +253,10 @@ func scalarField(node map[string]any, key string) string {
 }
 
 func cleanTitle(s string) string {
+	// Some shops HTML-escape the text inside their JSON-LD ("Keyboard &amp;
+	// Mouse"); decode entities once so the title reads as the shop shows it.
+	// The page templates escape it again on output.
+	s = html.UnescapeString(s)
 	s = strings.Join(strings.Fields(strings.ToValidUTF8(s, " ")), " ")
 	if rs := []rune(s); len(rs) > maxTitleRunes {
 		s = string(rs[:maxTitleRunes])

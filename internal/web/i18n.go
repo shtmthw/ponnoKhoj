@@ -136,13 +136,25 @@ func (l *Localizer) Name(en, bn string) string {
 	return bn
 }
 
+// ProductName is a product's full display name: its brand, then its name in
+// the language. A name that already starts with the brand keeps it once.
+func (l *Localizer) ProductName(brand, en, bn string) string {
+	name := l.Name(en, bn)
+	if brand == "" || strings.HasPrefix(strings.ToLower(name), strings.ToLower(brand)) {
+		return name
+	}
+	return brand + " " + name
+}
+
 // Dist renders a distance in meters as "850 m" or "2.4 km".
 func (l *Localizer) Dist(meters float64) string {
 	var s string
-	if meters < 1000 {
-		s = strconv.Itoa(int(math.Round(meters/10)*10)) + " " + l.T("unit.m")
+	// Round first: 995 m reads "1 km", not "1000 m".
+	if m := math.Round(meters/10) * 10; m < 1000 {
+		s = strconv.Itoa(int(m)) + " " + l.T("unit.m")
 	} else {
-		s = strconv.FormatFloat(math.Round(meters/100)/10, 'f', 1, 64) + " " + l.T("unit.km")
+		// "1 km", "2.4 km": a whole number of kilometres has no ".0".
+		s = strconv.FormatFloat(math.Round(meters/100)/10, 'f', -1, 64) + " " + l.T("unit.km")
 	}
 	if l.Bangla() {
 		return domain.ToBanglaDigits(s)

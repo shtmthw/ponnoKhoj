@@ -1,6 +1,6 @@
 # 0011. Online sources: product pages + structured data only, per-store review
 
-- Status: accepted
+- Status: accepted; amended by [0018](0018-agora-html-product-pages.md) (Agora, which publishes no structured data)
 - Date: 2026-11-10
 
 ## Context
@@ -13,5 +13,5 @@ Compliance comes first (brief §5): each source needs a recorded ToS/robots revi
 - Decisions per store are in `docs/sources.md`: Star Tech and Tech Land approved; Ryans forbidden (its terms ban scrapers); Ultra Technology pending (terms page unavailable during review).
 
 ## Consequences
-- Coverage is limited to curated products (electronics); groceries have no compliant online source yet.
+- Coverage is limited to curated products: electronics, and since [0018](0018-agora-html-product-pages.md) branded groceries from Agora.
 - Page-structure changes show up as `skipped` offers in logs and in `make sources-smoke`.

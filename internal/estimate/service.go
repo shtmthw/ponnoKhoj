@@ -280,7 +280,9 @@ func statisticalExplanation(ev StoredEvidence, r Result) (en, bn string) {
 	same := ev.Counts[string(EvLocal)] + ev.Counts[string(EvOtherArea)]
 	online := ev.Counts[string(EvOnline)]
 	other := n - same - online
-	en = fmt.Sprintf("Weighted median of %d price points (%d local listings of this product, %d online offers, %d comparable or past prices), weighted by distance and freshness.", n, same, online, other)
+	en = fmt.Sprintf("Weighted median of %s (%s of this product, %s, %s), weighted by distance and freshness.",
+		plural(n, "price point", "price points"), plural(same, "local listing", "local listings"),
+		plural(online, "online offer", "online offers"), plural(other, "comparable or past price", "comparable or past prices"))
 	bn = fmt.Sprintf("%sটি মূল্য-তথ্যের ভারযুক্ত মধ্যক (এই পণ্যের %sটি স্থানীয় তালিকা, %sটি অনলাইন অফার, %sটি তুলনীয় বা পুরোনো মূল্য); দূরত্ব ও তথ্যের সতেজতা অনুযায়ী ভার দেওয়া হয়েছে।",
 		domain.ToBanglaDigits(fmt.Sprint(n)), domain.ToBanglaDigits(fmt.Sprint(same)), domain.ToBanglaDigits(fmt.Sprint(online)), domain.ToBanglaDigits(fmt.Sprint(other)))
 	if r.Confidence == domain.ConfidenceLow {
@@ -288,6 +290,14 @@ func statisticalExplanation(ev StoredEvidence, r Result) (en, bn string) {
 		bn += " তথ্য কম থাকায় পরিসরটি বড় রাখা হয়েছে।"
 	}
 	return en, bn
+}
+
+// plural writes a count with the English noun form it takes.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }
 
 // pgEvidenceStore implements EvidenceStore on Postgres.

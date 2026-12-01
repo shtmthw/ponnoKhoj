@@ -18,3 +18,5 @@ One file per significant decision: context, options, decision, consequences. Cop
 - [0014](0014-llm-openrouter.md) LLM estimates through an OpenAI-compatible API (OpenRouter free model in dev)
 - [0015](0015-ascii-search-key.md) ASCII transliterated search keys for bilingual search
 - [0016](0016-offline-ci-overlay.md) An offline `ci` overlay for the e2e gate
+- [0017](0017-search-vocabulary-and-kinds.md) A search vocabulary (synonyms in three scripts) and kind-aware ranking
+- [0018](0018-agora-html-product-pages.md) Read Agora's product pages from its own markup (amends 0011, groceries only)

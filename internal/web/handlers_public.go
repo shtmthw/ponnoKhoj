@@ -58,8 +58,8 @@ type (
 	}
 	// ProductLink is one candidate product chip.
 	ProductLink struct {
-		NameEn, NameBn, URL string
-		Active              bool
+		Brand, NameEn, NameBn, URL string
+		Active                     bool
 	}
 )
 
@@ -133,6 +133,12 @@ type SearchVM struct {
 	Markers      string
 	Online       *OnlineVM
 	Estimate     *EstimateVM
+	// Suggestions are the catalog's product names, offered as the query
+	// field's type-ahead (a <datalist>: no JavaScript).
+	Suggestions []Suggestion
+	// Remembered is true when the home form's location came from the
+	// shopper's last search on this device (a cookie), not from the URL.
+	Remembered bool
 	// AreaURLs offer a one-click switch between district-wide and
 	// upazila-only results.
 	DistrictURL string
@@ -146,6 +152,12 @@ type marker struct {
 	Lat   float64 `json:"lat"`
 	Lng   float64 `json:"lng"`
 	Label string  `json:"label"`
+	// Price, when set, is drawn on the map pin itself; Best marks the
+	// cheapest pins.
+	Price string `json:"price,omitempty"`
+	Best  bool   `json:"best,omitempty"`
+	// Value orders overlapping pins: the cheapest is drawn on top.
+	Value int64 `json:"v,omitempty"`
 }
 
 func markersJSON(ms []marker) string {
@@ -259,6 +271,11 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := s.readSearchForm(q)
+	home := form.Q == "" && form.ProductID == 0
+	remembered := false
+	if home && q.Get("district") == "" && q.Get("lat") == "" {
+		remembered = s.rememberedPlace(r, &form)
+	}
 	validDistrict := false
 	for _, d := range districts {
 		validDistrict = validDistrict || d.ID == form.DistrictID
@@ -274,15 +291,27 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	place := s.place(&form, upazilas)
+	if !home && place != nil {
+		s.rememberPlace(w, form)
+	}
 
-	vm := SearchVM{Districts: districts, Upazilas: upazilas, Categories: categories, MapZoom: 7, RadiusF: float64(form.RadiusM)}
-	// Default map view: the Dhaka district centroid from the area dataset.
+	vm := SearchVM{Districts: districts, Upazilas: upazilas, Categories: categories, MapZoom: 7, RadiusF: float64(form.RadiusM),
+		Remembered: remembered && place != nil}
+	if vm.Suggestions, err = s.suggestions(r.Context()); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	// Map view: the chosen district's centroid, else Dhaka's (both from the
+	// area dataset). The districts come sorted by name, so the chosen one
+	// must win over Dhaka whichever comes first.
+	chosen := false
 	for _, d := range districts {
-		if d.NameEn == "Dhaka" {
-			vm.MapLat, vm.MapLng = d.Lat, d.Lng
-		}
 		if d.ID == form.DistrictID && form.Where == "area" {
 			vm.MapLat, vm.MapLng, vm.MapZoom = d.Lat, d.Lng, 10
+			chosen = true
+		}
+		if d.NameEn == "Dhaka" && !chosen {
+			vm.MapLat, vm.MapLng = d.Lat, d.Lng
 		}
 	}
 	if form.Where == "point" {
@@ -338,19 +367,33 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 			vm.Tabs = append(vm.Tabs, tab)
 		}
 		if resp.Selected != nil {
-			title = l.Name(resp.Selected.NameEn, resp.Selected.NameBn)
-			for _, p := range resp.Products {
-				vm.ProductLinks = append(vm.ProductLinks, ProductLink{
-					NameEn: p.NameEn, NameBn: p.NameBn, Active: p.ID == resp.Selected.ID,
-					URL: searchURL(form, map[string]string{"product": strconv.FormatInt(p.ID, 10), "cursor": ""}),
-				})
+			title = l.ProductName(resp.Selected.Brand, resp.Selected.NameEn, resp.Selected.NameBn)
+			// A link by product alone (from a shop page) has no query: show
+			// the product's name in the search box, so changing the place
+			// and searching again finds it rather than an empty, required
+			// field. Links above keep using the form as it came.
+			if vm.Form.Q == "" {
+				vm.Form.Q = title
 			}
+		}
+		// The other matches to switch to; or, when nothing matched, the
+		// products that are only related to the query, as suggestions.
+		for _, p := range resp.Products {
+			vm.ProductLinks = append(vm.ProductLinks, ProductLink{
+				Brand: p.Brand, NameEn: p.NameEn, NameBn: p.NameBn, Active: resp.Selected != nil && p.ID == resp.Selected.ID,
+				URL: searchURL(form, map[string]string{"product": strconv.FormatInt(p.ID, 10), "cursor": ""}),
+			})
 		}
 		if resp.Local != nil {
 			vm.Scope = resp.Local.Scope
 			var ms []marker
-			for _, li := range resp.Local.Listings {
-				ms = append(ms, marker{Lat: li.Location.Lat, Lng: li.Location.Lng, Label: li.ShopName + " — " + l.Money(li.Price)})
+			shown := resp.Local.Listings
+			if len(shown) == 0 {
+				shown = resp.Local.Nearest
+			}
+			for _, li := range shown {
+				ms = append(ms, marker{Lat: li.Location.Lat, Lng: li.Location.Lng, Label: li.ShopName + " — " + l.Money(li.Price),
+					Price: l.Money(li.Price), Best: len(resp.Local.Listings) > 1 && li.Price == resp.Local.Listings[0].Price, Value: int64(li.Price)})
 			}
 			vm.Markers = markersJSON(ms)
 			if resp.Local.NextCursor != "" {
@@ -489,7 +532,9 @@ func (s *Server) handleOnlinePoll(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	data := map[string]any{"L": s.localizer(r), "Data": onlineVM(res, productID, polls, back)}
+	// Partial: the panel arrives on its own, so it also carries the
+	// out-of-band updates for the price board and the screen-reader status.
+	data := map[string]any{"L": s.localizer(r), "Data": onlineVM(res, productID, polls, back), "Partial": true}
 	w.Header().Set("Cache-Control", "no-store")
 	s.renderNamed(w, r, http.StatusOK, "search.html", "online", data)
 }
@@ -546,7 +591,7 @@ func (s *Server) estimatePanel(w http.ResponseWriter, r *http.Request, productID
 		s.estimateError(w, r, err)
 		return
 	}
-	data := map[string]any{"L": s.localizer(r), "Data": s.estimateVM(res, productID, f, back)}
+	data := map[string]any{"L": s.localizer(r), "Data": s.estimateVM(res, productID, f, back), "Partial": true}
 	w.Header().Set("Cache-Control", "no-store")
 	s.renderNamed(w, r, http.StatusOK, "search.html", "estimate", data)
 }

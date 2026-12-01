@@ -82,13 +82,15 @@ type Product struct {
 	CategoryID int64   `json:"category_id"`
 	IsDemo     bool    `json:"is_demo"`
 	Score      float64 `json:"score,omitempty"`
+	// Related marks a suggestion, not a match (see docs/api.md).
+	Related bool `json:"related,omitempty"`
 }
 
 func product(p pricefinder.Product) Product {
 	return Product{
 		ID: p.ID, NameEn: p.NameEn, NameBn: p.NameBn, Brand: p.Brand, Model: p.Model,
 		Unit: string(p.Quantity.Unit), Quantity: p.Quantity.Value, Size: p.Quantity.Format(false),
-		CategoryID: p.CategoryID, IsDemo: p.IsDemo, Score: p.Score,
+		CategoryID: p.CategoryID, IsDemo: p.IsDemo, Score: p.Score, Related: p.Related,
 	}
 }
 

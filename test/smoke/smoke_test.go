@@ -35,15 +35,26 @@ func TestApprovedSourcesLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := catalog[0]
-	qty := search.ParseQuery(p.Size).Quantity
-	mp := matching.Product{NameEn: p.NameEn, NameBn: p.NameBn, Brand: p.Brand, Model: p.Model, Quantity: domain.Quantity{Value: qty.Value, Unit: qty.Unit}}
 	for _, src := range reg.Enabled() {
 		reader, ok := src.(sources.PageReader)
 		if !ok {
 			continue
 		}
+		// The first catalog product this shop has a page for.
+		var p seed.CatalogProduct
+		for _, c := range catalog {
+			if c.Pages[src.ID()] != "" {
+				p = c
+				break
+			}
+		}
 		page := p.Pages[src.ID()]
+		if page == "" {
+			t.Errorf("%s: no catalog product has a page there", src.ID())
+			continue
+		}
+		qty := search.ParseQuery(p.Size).Quantity
+		mp := matching.Product{NameEn: p.NameEn, NameBn: p.NameBn, Brand: p.Brand, Model: p.Model, Quantity: domain.Quantity{Value: qty.Value, Unit: qty.Unit}}
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		res, err := reader.ReadPage(ctx, page)
 		cancel()

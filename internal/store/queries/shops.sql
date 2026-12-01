@@ -28,7 +28,10 @@ SELECT id FROM shops WHERE owner_id = @owner_id AND name = @name ORDER BY id LIM
 -- name: ListShopsByOwner :many
 SELECT s.id, s.name, s.description, s.address, s.status, s.auto_hidden, s.updated_at,
        a.name_en AS area_en, a.name_bn AS area_bn,
-       (SELECT count(*) FROM listings l WHERE l.shop_id = s.id) AS listing_count
+       (SELECT count(*) FROM listings l WHERE l.shop_id = s.id) AS listing_count,
+       -- Prices the owner can bring back with one confirmation: moderated
+       -- (auto-hidden) listings are left out, as ConfirmShopListings skips them.
+       (SELECT count(*) FROM listings l WHERE l.shop_id = s.id AND l.updated_at < @fresh_since AND NOT l.auto_hidden) AS outdated_count
 FROM shops s
 JOIN areas a ON a.id = s.area_id
 WHERE s.owner_id = @owner_id

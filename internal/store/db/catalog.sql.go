@@ -21,6 +21,15 @@ func (q *Queries) CountProducts(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const deleteProductAlias = `-- name: DeleteProductAlias :exec
+DELETE FROM product_aliases WHERE id = $1
+`
+
+func (q *Queries) DeleteProductAlias(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deleteProductAlias, id)
+	return err
+}
+
 const findProductByIdentity = `-- name: FindProductByIdentity :one
 SELECT id FROM products
 WHERE name_en = $1 AND brand = $2 AND model = $3 AND unit = $4 AND quantity = $5
@@ -217,6 +226,35 @@ func (q *Queries) ListActiveProducts(ctx context.Context) ([]ListActiveProductsR
 	return items, nil
 }
 
+const listAliasKeySources = `-- name: ListAliasKeySources :many
+SELECT id, product_id, alias, alias_key FROM product_aliases ORDER BY id
+`
+
+func (q *Queries) ListAliasKeySources(ctx context.Context) ([]ProductAlias, error) {
+	rows, err := q.db.Query(ctx, listAliasKeySources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProductAlias{}
+	for rows.Next() {
+		var i ProductAlias
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProductID,
+			&i.Alias,
+			&i.AliasKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCategories = `-- name: ListCategories :many
 SELECT id, parent_id, slug, name_en, name_bn FROM categories ORDER BY name_en
 `
@@ -236,6 +274,51 @@ func (q *Queries) ListCategories(ctx context.Context) ([]Category, error) {
 			&i.Slug,
 			&i.NameEn,
 			&i.NameBn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProductKeySources = `-- name: ListProductKeySources :many
+SELECT id, name_en, name_bn, brand, model, unit, quantity, search_key FROM products ORDER BY id
+`
+
+type ListProductKeySourcesRow struct {
+	ID        int64
+	NameEn    string
+	NameBn    string
+	Brand     string
+	Model     string
+	Unit      string
+	Quantity  int64
+	SearchKey string
+}
+
+// Re-keying: every product with what its search key is built from.
+func (q *Queries) ListProductKeySources(ctx context.Context) ([]ListProductKeySourcesRow, error) {
+	rows, err := q.db.Query(ctx, listProductKeySources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListProductKeySourcesRow{}
+	for rows.Next() {
+		var i ListProductKeySourcesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NameEn,
+			&i.NameBn,
+			&i.Brand,
+			&i.Model,
+			&i.Unit,
+			&i.Quantity,
+			&i.SearchKey,
 		); err != nil {
 			return nil, err
 		}
@@ -310,7 +393,10 @@ WITH matched AS (
     UNION
     SELECT a.product_id FROM product_aliases a WHERE $1::text <% a.alias_key
 )
-SELECT p.id, p.category_id, p.name_en, p.name_bn, p.brand, p.model, p.unit, p.quantity, p.is_demo,
+SELECT p.id, p.category_id, p.name_en, p.name_bn, p.brand, p.model, p.unit, p.quantity, p.is_demo, p.search_key,
+       -- The ranker reads the alias keys to tell what kind of product this
+       -- is when its name does not say ("Soundcore P30i": earbuds).
+       COALESCE((SELECT string_agg(a.alias_key, '|' ORDER BY a.id) FROM product_aliases a WHERE a.product_id = p.id), '')::text AS alias_keys,
        GREATEST(
            word_similarity($1::text, p.search_key),
            COALESCE((SELECT max(word_similarity($1::text, a.alias_key)) FROM product_aliases a WHERE a.product_id = p.id), 0)
@@ -319,7 +405,7 @@ FROM matched m
 JOIN products p ON p.id = m.id
 WHERE p.status = 'active'
   AND ($2::bigint IS NULL OR p.category_id = $2::bigint)
-ORDER BY similarity DESC, p.id
+ORDER BY similarity DESC, similarity($1::text, p.search_key) DESC, p.id
 LIMIT $3::int
 `
 
@@ -339,6 +425,8 @@ type SearchProductsRow struct {
 	Unit       string
 	Quantity   int64
 	IsDemo     bool
+	SearchKey  string
+	AliasKeys  string
 	Similarity float64
 }
 
@@ -347,6 +435,9 @@ type SearchProductsRow struct {
 // store.Open). The two branches of the UNION are deliberately separate
 // statements over one table each, so each can use its own GIN trigram index
 // (an OR across the two tables would force a scan of every product).
+// Ties on word similarity are common (a brand alone matches every product of
+// that brand equally); whole-key similarity then prefers the product whose
+// model code is in the query ("logitech mk215" -> MK215, not B170).
 func (q *Queries) SearchProducts(ctx context.Context, arg SearchProductsParams) ([]SearchProductsRow, error) {
 	rows, err := q.db.Query(ctx, searchProducts, arg.Key, arg.CategoryID, arg.MaxResults)
 	if err != nil {
@@ -366,6 +457,8 @@ func (q *Queries) SearchProducts(ctx context.Context, arg SearchProductsParams) 
 			&i.Unit,
 			&i.Quantity,
 			&i.IsDemo,
+			&i.SearchKey,
+			&i.AliasKeys,
 			&i.Similarity,
 		); err != nil {
 			return nil, err
@@ -376,6 +469,44 @@ func (q *Queries) SearchProducts(ctx context.Context, arg SearchProductsParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const setAliasKey = `-- name: SetAliasKey :execrows
+UPDATE product_aliases a SET alias_key = $1
+WHERE a.id = $2 AND a.alias_key <> $1
+  AND NOT EXISTS (SELECT 1 FROM product_aliases b WHERE b.product_id = a.product_id AND b.alias_key = $1 AND b.id <> a.id)
+`
+
+type SetAliasKeyParams struct {
+	AliasKey string
+	ID       int64
+}
+
+// Re-keys one alias, unless another alias of the same product already has
+// that key: the row is then redundant and the caller deletes it.
+func (q *Queries) SetAliasKey(ctx context.Context, arg SetAliasKeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setAliasKey, arg.AliasKey, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setProductSearchKey = `-- name: SetProductSearchKey :execrows
+UPDATE products SET search_key = $1 WHERE id = $2 AND search_key <> $1
+`
+
+type SetProductSearchKeyParams struct {
+	SearchKey string
+	ID        int64
+}
+
+func (q *Queries) SetProductSearchKey(ctx context.Context, arg SetProductSearchKeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setProductSearchKey, arg.SearchKey, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setProductStatus = `-- name: SetProductStatus :execrows

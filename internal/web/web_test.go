@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"compress/gzip"
 	"flag"
 	"io"
 	"io/fs"
@@ -157,7 +158,7 @@ func TestLocalizerFormatting(t *testing.T) {
 	for _, tc := range []struct {
 		m      float64
 		en, bn string
-	}{{84, "80 m", "৮০ মি"}, {999, "1000 m", "১০০০ মি"}, {1000, "1.0 km", "১.০ কিমি"}, {2449, "2.4 km", "২.৪ কিমি"}} {
+	}{{84, "80 m", "৮০ মি"}, {994, "990 m", "৯৯০ মি"}, {999, "1 km", "১ কিমি"}, {1000, "1 km", "১ কিমি"}, {10000, "10 km", "১০ কিমি"}, {2449, "2.4 km", "২.৪ কিমি"}} {
 		if en.Dist(tc.m) != tc.en || bn.Dist(tc.m) != tc.bn {
 			t.Errorf("Dist(%v) = %q / %q", tc.m, en.Dist(tc.m), bn.Dist(tc.m))
 		}
@@ -336,6 +337,94 @@ func TestOnlyVendoredAndGlueJavaScript(t *testing.T) {
 	})
 }
 
+// Text assets go out gzipped to clients that take gzip (Leaflet shrinks
+// from 147 to 42 KB), plain to those that do not; fonts have their type.
+func TestStaticAssetsCompressed(t *testing.T) {
+	t.Parallel()
+	h := testServer(t, false)
+	assets, err := NewAssets()
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := assets.Path("vendor/leaflet/leaflet.js")
+	plain := get(h, js)
+	zipped := get(h, js, "Accept-Encoding", "br, gzip;q=0.8")
+	if zipped.Code != 200 || zipped.Header().Get("Content-Encoding") != "gzip" || !strings.Contains(zipped.Header().Get("Vary"), "Accept-Encoding") {
+		t.Fatalf("gzip not served: %d %v", zipped.Code, zipped.Header())
+	}
+	if zipped.Body.Len()*2 > plain.Body.Len() {
+		t.Errorf("gzipped Leaflet is %d bytes, plain %d: not compressed", zipped.Body.Len(), plain.Body.Len())
+	}
+	zr, err := gzip.NewReader(zipped.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unzipped, _ := io.ReadAll(zr)
+	if !bytes.Equal(unzipped, plain.Body.Bytes()) || plain.Header().Get("Content-Encoding") != "" {
+		t.Error("gzipped body does not match the file, or the plain response is encoded")
+	}
+	if rec := get(h, js, "Accept-Encoding", "gzip;q=0"); rec.Header().Get("Content-Encoding") != "" {
+		t.Error("gzip sent to a client that refused it")
+	}
+	font := get(h, assets.Path("fonts/anek-bangla-latin.woff2"), "Accept-Encoding", "gzip")
+	if font.Code != 200 || font.Header().Get("Content-Type") != "font/woff2" || font.Header().Get("Content-Encoding") != "" {
+		t.Errorf("font: %d %v", font.Code, font.Header())
+	}
+}
+
+// The board helper reads the search page's mode: only "All" compares sources.
+func TestBoardOn(t *testing.T) {
+	t.Parallel()
+	boardOn := templateFuncs["boardOn"].(func(string) bool)
+	for page, want := range map[string]bool{
+		"/search?q=rice": true, "/search?q=rice&mode=all": true, "/search?q=rice&mode=cheap": true,
+		"/search?q=rice&mode=local": false, "/search?mode=online&q=x": false, "/search?mode=estimate": false,
+	} {
+		if got := boardOn(page); got != want {
+			t.Errorf("boardOn(%q) = %v, want %v", page, got, want)
+		}
+	}
+	priceField := templateFuncs["priceField"].(func(domain.Money) string)
+	if priceField(12500) != "125" || priceField(12550) != "125.50" {
+		t.Errorf("priceField = %q, %q", priceField(12500), priceField(12550))
+	}
+}
+
+// A search remembers its place on the shopper's device, coarsely, and the
+// home form starts from it; anything malformed is ignored.
+func TestRememberedPlace(t *testing.T) {
+	t.Parallel()
+	s := &Server{d: Deps{Cfg: config.Config{SearchDefaultRadiusM: 3000, SearchMaxRadiusM: 25000}}}
+	roundTrip := func(f SearchForm) (SearchForm, bool, string) {
+		rec := httptest.NewRecorder()
+		s.rememberPlace(rec, f)
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		for _, c := range rec.Result().Cookies() {
+			req.AddCookie(c)
+		}
+		var got SearchForm
+		ok := s.rememberedPlace(req, &got)
+		return got, ok, rec.Header().Get("Set-Cookie")
+	}
+	got, ok, cookie := roundTrip(SearchForm{Where: "area", DistrictID: 16, UpazilaID: 120})
+	if !ok || got.Where != "area" || got.DistrictID != 16 || got.UpazilaID != 120 || !strings.Contains(cookie, "HttpOnly") || !strings.Contains(cookie, "SameSite=Lax") {
+		t.Errorf("area round trip = %+v %v (%s)", got, ok, cookie)
+	}
+	// A point is stored to two decimals (about 1 km), never more precisely.
+	got, ok, cookie = roundTrip(SearchForm{Where: "point", Lat: "23.739412", Lng: "90.413687", RadiusM: 5000})
+	if !ok || got.Where != "point" || got.Lat != "23.740000" || got.Lng != "90.410000" || got.RadiusM != 5000 || strings.Contains(cookie, "23.7394") {
+		t.Errorf("point round trip = %+v %v (%s)", got, ok, cookie)
+	}
+	for _, bad := range []string{"", "a~x~1", "a~-3~0", "p~95~91~3000", "p~23.7~90.4", "z~1~2"} {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.AddCookie(&http.Cookie{Name: placeCookie, Value: bad})
+		var f SearchForm
+		if s.rememberedPlace(req, &f) {
+			t.Errorf("malformed cookie %q accepted: %+v", bad, f)
+		}
+	}
+}
+
 // Only real searches spend the search budget: after a visitor is rate
 // limited, the home page and the empty search form still load.
 func TestSearchLimitSparesTheHomePage(t *testing.T) {
@@ -412,6 +501,47 @@ func TestRobotsLangAndNotFound(t *testing.T) {
 		rec := get(h, path, "Accept-Language", "en")
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), want) || rec.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("GET %s = %d", path, rec.Code)
+		}
+	}
+	// Switching between them keeps where the vendor was going.
+	body := get(h, "/vendor/login?next=/vendor/shops/new", "Accept-Language", "en").Body.String()
+	if !strings.Contains(body, `href="/vendor/signup?next=%2fvendor%2fshops%2fnew"`) {
+		t.Error("the sign-up link drops next")
+	}
+	// A flash message shows once: the language toggle's way back leaves it
+	// out, and keeps the rest of the address.
+	body = get(h, "/vendor/login?next=/vendor&flash=flash.shop_saved", "Accept-Language", "en").Body.String()
+	if !strings.Contains(body, "Shop saved.") || !strings.Contains(body, `next=%2fvendor%2flogin%3fnext%3d%252Fvendor"`) || strings.Contains(body, "next=%2fvendor%2flogin%3fflash") {
+		t.Error("the language toggle replays the flash message, or lost the page's own query")
+	}
+}
+
+func TestFlashKind(t *testing.T) {
+	t.Parallel()
+	for key, want := range map[string]string{
+		"flash.shop_saved": "ok", "flash.err.price": "error", "flash.listing_flagged": "warn", "flash.listing_saved": "ok",
+	} {
+		if got := flashKind(key); got != want {
+			t.Errorf("flashKind(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestProductName(t *testing.T) {
+	t.Parallel()
+	c := testCatalog(t)
+	en, bn := c.For(LangEn), c.For(LangBn)
+	for _, tc := range []struct{ brand, nameEn, nameBn, en, bn string }{
+		{"", "Miniket Rice 5 kg", "মিনিকেট চাল ৫ কেজি", "Miniket Rice 5 kg", "মিনিকেট চাল ৫ কেজি"},
+		{"Logitech", "MK215 Combo", "MK215 কম্বো", "Logitech MK215 Combo", "Logitech MK215 কম্বো"},
+		// A name that already carries its brand is not prefixed twice.
+		{"Pran", "pran Mustard Oil", "", "pran Mustard Oil", "pran Mustard Oil"},
+	} {
+		if got := en.ProductName(tc.brand, tc.nameEn, tc.nameBn); got != tc.en {
+			t.Errorf("en.ProductName(%q, %q) = %q, want %q", tc.brand, tc.nameEn, got, tc.en)
+		}
+		if got := bn.ProductName(tc.brand, tc.nameEn, tc.nameBn); got != tc.bn {
+			t.Errorf("bn.ProductName(%q, %q) = %q, want %q", tc.brand, tc.nameBn, got, tc.bn)
 		}
 	}
 }
@@ -600,6 +730,32 @@ func TestGoldenSearchPage(t *testing.T) {
 		rng := map[string]string{LangEn: "৳389 – ৳428", LangBn: "৳৩৮৯ – ৳৪২৮"}[lang]
 		if !strings.Contains(s, disclaimer) || !strings.Contains(s, rng) {
 			t.Errorf("%s: estimate lacks the disclaimer or the range", lang)
+		}
+	}
+}
+
+// When the catalog has nothing of the kind searched for, the page says so
+// and offers the related products as links, never their prices.
+func TestSearchPageRelatedOnly(t *testing.T) {
+	t.Parallel()
+	ram := pricefinder.Product{ID: 7, NameEn: "8GB DDR4 3200MHz Laptop RAM", NameBn: "৮জিবি DDR4 ল্যাপটপ র্যাম", Brand: "Crucial", Related: true}
+	vm := searchFixture()
+	vm.Form.Q = "laptop"
+	vm.Online, vm.Estimate, vm.Tabs = nil, nil, nil
+	vm.Resp = pricefinder.Response{Query: search.ParseQuery("laptop"), Mode: domain.ModeAll, Products: []pricefinder.Product{ram}}
+	vm.ProductLinks = []ProductLink{{Brand: ram.Brand, NameEn: ram.NameEn, NameBn: ram.NameBn, URL: "/search?product=7"}}
+	for lang, want := range map[string][]string{
+		LangEn: {"No matching product", "Related products we track:", `href="/search?product=7">Crucial 8GB DDR4 3200MHz Laptop RAM</a>`},
+		LangBn: {"সম্পর্কিত যে পণ্যগুলো আমরা দেখি:", "Crucial ৮জিবি DDR4 ল্যাপটপ র্যাম</a>"},
+	} {
+		s := string(renderGolden(t, "search.html", lang, "laptop", vm))
+		for _, w := range want {
+			if !strings.Contains(s, w) {
+				t.Errorf("%s: related-only page lacks %q", lang, w)
+			}
+		}
+		if strings.Contains(s, `id="local"`) || strings.Contains(s, "Online prices") {
+			t.Errorf("%s: related-only page shows prices", lang)
 		}
 	}
 }

@@ -699,7 +699,7 @@ func TestStatisticalExplanation(t *testing.T) {
 	g := agentEvidence()
 	stored := StoredEvidence{Items: g.Evidence, Counts: countByType(g.Evidence)}
 	en, bn := statisticalExplanation(stored, Result{Confidence: domain.ConfidenceLow})
-	if !strings.Contains(en, "5 price points (3 local listings of this product, 1 online offers, 1 comparable") || !strings.Contains(en, "Evidence is thin") {
+	if !strings.Contains(en, "5 price points (3 local listings of this product, 1 online offer, 1 comparable or past price)") || !strings.Contains(en, "Evidence is thin") {
 		t.Errorf("english explanation = %q", en)
 	}
 	if !strings.Contains(bn, "৫টি মূল্য-তথ্যের") || !strings.Contains(bn, "তথ্য কম") {

@@ -89,9 +89,22 @@ func cmdSeed(ctx context.Context, args []string, stdout io.Writer) error {
 		return err
 	}
 	_, _ = fmt.Fprintf(stdout, "reference catalog: %d real products with their online product pages\n", products)
-	if !*demo {
-		return nil
+	if *demo {
+		if err := seedDemo(ctx, st, stdout); err != nil {
+			return err
+		}
 	}
+	// Last, so it also covers what was just loaded and every older row
+	// (vendor proposals included).
+	rk, err := seed.Rekey(ctx, st)
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(stdout, "search keys: %d products and %d aliases re-keyed, %d duplicate aliases merged\n", rk.Products, rk.Aliases, rk.Merged)
+	return nil
+}
+
+func seedDemo(ctx context.Context, st *store.Store, stdout io.Writer) error {
 	if os.Getenv("PONNOKHOJ_ENV") == "prod" {
 		return errors.New("demo data is never loaded in prod (PONNOKHOJ_ENV=prod)")
 	}

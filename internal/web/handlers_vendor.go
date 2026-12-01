@@ -128,7 +128,7 @@ type DashboardVM struct {
 
 func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	u := s.currentUser(r)
-	shops, err := s.d.Store.ListShopsByOwner(r.Context(), u.ID)
+	shops, err := s.d.Store.ListShopsByOwner(r.Context(), db.ListShopsByOwnerParams{OwnerID: u.ID, FreshSince: time.Now().Add(-s.d.Cfg.ListingFreshFor)})
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -274,6 +274,9 @@ func (s *Server) handleShopSave(w http.ResponseWriter, r *http.Request) {
 		Lat: domain.ToASCIIDigits(strings.TrimSpace(f.Get("lat"))), Lng: domain.ToASCIIDigits(strings.TrimSpace(f.Get("lng"))),
 		Phone: domain.ToASCIIDigits(f.Get("phone")), OpeningHours: f.Get("opening_hours"),
 	}
+	if !isNew {
+		vm.Cancel = fmt.Sprintf("/vendor/shops/%d", id) // as on the edit form itself
+	}
 	in := vendor.ShopInput{Name: vm.Name, Description: vm.Description, Address: vm.Address, AreaID: vm.AreaID, Phone: vm.Phone, OpeningHours: vm.OpeningHours}
 	if p, err := geo.ParsePoint(vm.Lat, vm.Lng); err == nil {
 		in.Location = p
@@ -327,6 +330,9 @@ type VendorShopVM struct {
 	Products     []pricefinder.Product
 	Bulk         *BulkVM
 	CSVMaxRows   int
+	// Outdated counts the listings shoppers see as outdated or no longer see
+	// (not fresh), which one confirmation can bring back.
+	Outdated int
 }
 
 func (s *Server) vendorShopVM(r *http.Request, id int64) (VendorShopVM, error) {
@@ -342,11 +348,15 @@ func (s *Server) vendorShopVM(r *http.Request, id int64) (VendorShopVM, error) {
 	policy := domain.FreshnessPolicy{FreshFor: s.d.Cfg.ListingFreshFor, StaleFor: s.d.Cfg.ListingStaleFor}
 	vm := VendorShopVM{Shop: shop, CSVMaxRows: s.d.Cfg.CSVMaxRows, ProductQuery: strings.TrimSpace(r.URL.Query().Get("pq"))}
 	for _, row := range rows {
-		vm.Listings = append(vm.Listings, VendorListingVM{
+		li := VendorListingVM{
 			ID: row.ID, ProductID: row.ProductID, NameEn: row.NameEn, NameBn: row.NameBn, ProductStatus: row.ProductStatus,
 			Price: domain.Money(row.PricePoisha), InStock: row.InStock, UnderReview: row.AnomalyFlagged, AutoHidden: row.AutoHidden,
 			UpdatedAt: row.UpdatedAt, Freshness: policy.Of(row.UpdatedAt, now),
-		})
+		}
+		if li.Freshness != domain.Fresh && !li.AutoHidden {
+			vm.Outdated++
+		}
+		vm.Listings = append(vm.Listings, li)
 	}
 	if vm.ProductQuery != "" {
 		vm.Products, err = s.d.Finder.Candidates(r.Context(), search.ParseQuery(vm.ProductQuery), nil, 10)
@@ -393,23 +403,72 @@ func (s *Server) handleListingSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	back := fmt.Sprintf("/vendor/shops/%d", id)
+	// A row of the price table saves in place (HTMX) and answers with the
+	// row itself; everything else (no JavaScript, the add-a-price form)
+	// redirects back to the page with a flash message.
+	inPlace := r.Header.Get("HX-Request") != "" && r.PostForm.Get("row") != ""
+	productID := formID(r, "product")
 	price, err := sources.ParsePrice(r.PostForm.Get("price"))
 	if err != nil {
+		if inPlace {
+			s.listingRow(w, r, id, productID, "flash.err.price", "error")
+			return
+		}
 		redirectFlash(w, r, back, "flash.err.price")
 		return
 	}
-	res, err := s.d.Vendor.SetListing(r.Context(), *s.currentUser(r), id, formID(r, "product"), price, r.PostForm.Get("in_stock") != "")
+	res, err := s.d.Vendor.SetListing(r.Context(), *s.currentUser(r), id, productID, price, r.PostForm.Get("in_stock") != "")
 	var ve *vendor.ValidationError
+	key := "flash.listing_saved"
 	switch {
 	case errors.As(err, &ve):
-		redirectFlash(w, r, back, "flash.err.listing")
+		key = "flash.err.listing"
 	case err != nil:
 		s.vendorFail(w, r, err)
+		return
 	case res.Flagged:
-		redirectFlash(w, r, back, "flash.listing_flagged")
-	default:
-		redirectFlash(w, r, back, "flash.listing_saved")
+		key = "flash.listing_flagged"
 	}
+	if inPlace {
+		s.listingRow(w, r, id, productID, key, flashKind(key))
+		return
+	}
+	redirectFlash(w, r, back, key)
+}
+
+// listingRow renders one row of a shop's price table after an in-place save.
+func (s *Server) listingRow(w http.ResponseWriter, r *http.Request, shopID, productID int64, note, kind string) {
+	vm, err := s.vendorShopVM(r, shopID)
+	if err != nil {
+		s.vendorFail(w, r, err)
+		return
+	}
+	for _, li := range vm.Listings {
+		if li.ProductID == productID {
+			w.Header().Set("Cache-Control", "no-store")
+			// Note is a catalog key saying what the save did; NoteKind is
+			// "ok" or "error".
+			s.renderNamed(w, r, http.StatusOK, "vendor_shop.html", "listing_row", map[string]any{
+				"L": s.localizer(r), "ShopID": shopID, "Listing": li, "Note": note, "NoteKind": kind,
+			})
+			return
+		}
+	}
+	s.renderError(w, r, http.StatusNotFound, "error.not_found")
+}
+
+// handleListingsConfirm marks every current price of a shop as still right.
+func (s *Server) handleListingsConfirm(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r, "id")
+	if !ok || !parseForm(w, r) {
+		s.renderError(w, r, http.StatusBadRequest, "error.bad_request")
+		return
+	}
+	if _, err := s.d.Vendor.ConfirmListings(r.Context(), *s.currentUser(r), id); err != nil {
+		s.vendorFail(w, r, err)
+		return
+	}
+	redirectFlash(w, r, fmt.Sprintf("/vendor/shops/%d", id), "flash.listings_confirmed")
 }
 
 func (s *Server) handleListingDelete(w http.ResponseWriter, r *http.Request) {
@@ -420,6 +479,12 @@ func (s *Server) handleListingDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.d.Vendor.DeleteListing(r.Context(), *s.currentUser(r), id); err != nil {
 		s.vendorFail(w, r, err)
+		return
+	}
+	// In place (HTMX): the row is swapped for nothing.
+	if r.Header.Get("HX-Request") != "" {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
 		return
 	}
 	back := "/vendor"

@@ -297,6 +297,31 @@ func (s *Service) setListing(ctx context.Context, q *db.Queries, owner auth.User
 	return ListingResult{ID: id, Flagged: flagged}, nil
 }
 
+// ConfirmListings records that every current price of one of the owner's
+// shops is still right, without changing any of them: their freshness
+// restarts now. It returns how many listings were confirmed.
+func (s *Service) ConfirmListings(ctx context.Context, owner auth.User, shopID int64) (int64, error) {
+	var n int64
+	err := s.store.InTx(ctx, func(q *db.Queries) error {
+		shop, err := q.GetShop(ctx, shopID)
+		if store.IsNotFound(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("vendor: load shop: %w", err)
+		}
+		if shop.OwnerID != owner.ID {
+			return ErrForbidden
+		}
+		n, err = q.ConfirmShopListings(ctx, db.ConfirmShopListingsParams{ShopID: shopID, OwnerID: owner.ID})
+		if err != nil {
+			return fmt.Errorf("vendor: confirm listings: %w", err)
+		}
+		return moderation.Audit(ctx, q, &owner.ID, "listings_confirmed", "shop", shopID, map[string]any{"listings": n})
+	})
+	return n, err
+}
+
 // DeleteListing removes one of the owner's listings.
 func (s *Service) DeleteListing(ctx context.Context, owner auth.User, listingID int64) error {
 	return s.store.InTx(ctx, func(q *db.Queries) error {

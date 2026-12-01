@@ -10,6 +10,30 @@ import (
 	"time"
 )
 
+const confirmShopListings = `-- name: ConfirmShopListings :execrows
+UPDATE listings l
+SET updated_at = now()
+FROM shops s
+WHERE s.id = l.shop_id AND l.shop_id = $1 AND s.owner_id = $2 AND NOT l.auto_hidden
+`
+
+type ConfirmShopListingsParams struct {
+	ShopID  int64
+	OwnerID int64
+}
+
+// The owner confirms every current price of a shop is still right: each
+// listing's updated_at (its freshness) moves to now. Prices, stock and the
+// anomaly review state are untouched; moderated (auto-hidden) listings stay
+// as they are.
+func (q *Queries) ConfirmShopListings(ctx context.Context, arg ConfirmShopListingsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, confirmShopListings, arg.ShopID, arg.OwnerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const countAreaListings = `-- name: CountAreaListings :one
 SELECT count(*)
 FROM listings l
@@ -398,6 +422,104 @@ func (q *Queries) LocalComparablePrices(ctx context.Context, arg LocalComparable
 			return nil, err
 		}
 		items = append(items, price_poisha)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nearestListings = `-- name: NearestListings :many
+SELECT l.id AS listing_id, l.price_poisha, l.in_stock, l.anomaly_flagged, l.updated_at,
+       s.id AS shop_id, s.name AS shop_name, s.address AS shop_address, s.phone AS shop_phone, s.is_demo,
+       ST_Y(s.location::geometry)::float8 AS lat, ST_X(s.location::geometry)::float8 AS lng,
+       ST_Distance(s.location, pk_point($1, $2))::float8 AS distance_m,
+       a.name_en AS area_en, a.name_bn AS area_bn,
+       CASE WHEN a.kind = 'upazila' THEN COALESCE(pa.name_en, '') ELSE '' END AS parent_area_en,
+       CASE WHEN a.kind = 'upazila' THEN COALESCE(pa.name_bn, '') ELSE '' END AS parent_area_bn
+FROM listings l
+JOIN shops s ON s.id = l.shop_id
+JOIN areas a ON a.id = s.area_id
+LEFT JOIN areas pa ON pa.id = a.parent_id
+WHERE l.product_id = $3
+  AND s.status = 'verified' AND NOT s.auto_hidden AND NOT l.auto_hidden
+  AND l.updated_at >= $4
+  AND ST_DWithin(s.location, pk_point($1, $2), $5::float8)
+ORDER BY distance_m, l.price_poisha, l.id
+LIMIT $6::int
+`
+
+type NearestListingsParams struct {
+	Lat          float64
+	Lng          float64
+	ProductID    int64
+	VisibleSince time.Time
+	MaxDistanceM float64
+	LimitN       int32
+}
+
+type NearestListingsRow struct {
+	ListingID      int64
+	PricePoisha    int64
+	InStock        bool
+	AnomalyFlagged bool
+	UpdatedAt      time.Time
+	ShopID         int64
+	ShopName       string
+	ShopAddress    string
+	ShopPhone      string
+	IsDemo         bool
+	Lat            float64
+	Lng            float64
+	DistanceM      float64
+	AreaEn         string
+	AreaBn         string
+	ParentAreaEn   string
+	ParentAreaBn   string
+}
+
+// When a scoped local search finds nothing: the nearest verified shops that
+// list the product anywhere, by distance from the scope's point, within a
+// cap. Shown separately and labelled with their distance, never mixed into
+// the scoped results.
+func (q *Queries) NearestListings(ctx context.Context, arg NearestListingsParams) ([]NearestListingsRow, error) {
+	rows, err := q.db.Query(ctx, nearestListings,
+		arg.Lat,
+		arg.Lng,
+		arg.ProductID,
+		arg.VisibleSince,
+		arg.MaxDistanceM,
+		arg.LimitN,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NearestListingsRow{}
+	for rows.Next() {
+		var i NearestListingsRow
+		if err := rows.Scan(
+			&i.ListingID,
+			&i.PricePoisha,
+			&i.InStock,
+			&i.AnomalyFlagged,
+			&i.UpdatedAt,
+			&i.ShopID,
+			&i.ShopName,
+			&i.ShopAddress,
+			&i.ShopPhone,
+			&i.IsDemo,
+			&i.Lat,
+			&i.Lng,
+			&i.DistanceM,
+			&i.AreaEn,
+			&i.AreaBn,
+			&i.ParentAreaEn,
+			&i.ParentAreaBn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

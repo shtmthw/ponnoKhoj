@@ -2,14 +2,14 @@
 <div class="wrap">
 {{$L := .L}}{{$d := .Data}}
 <div class="page-head"><h1>{{$L.T "admin.title"}}</h1></div>
-<div class="stat-row">
-  <div class="stat"><b>{{$L.Num (len $d.PendingShops)}}</b><span>{{$L.T "admin.pending_shops"}}</span></div>
-  <div class="stat"><b>{{$L.Num (len $d.Reports)}}</b><span>{{$L.T "admin.reports"}}</span></div>
-  <div class="stat"><b>{{$L.Num (len $d.Proposals)}}</b><span>{{$L.T "admin.proposals"}}</span></div>
-  <div class="stat"><b>{{$L.Num (len $d.Flagged)}}</b><span>{{$L.T "admin.anomalies"}}</span></div>
-</div>
+<nav class="stat-row" aria-label="{{$L.T "admin.queues"}}">
+  <a class="stat{{if $d.PendingShops}} has-items{{end}}" href="#pending-h"><b>{{$L.Num (len $d.PendingShops)}}</b><span>{{$L.T "admin.pending_shops"}}</span></a>
+  <a class="stat{{if $d.Reports}} has-items{{end}}" href="#reports-h"><b>{{$L.Num (len $d.Reports)}}</b><span>{{$L.T "admin.reports"}}</span></a>
+  <a class="stat{{if $d.Proposals}} has-items{{end}}" href="#proposals-h"><b>{{$L.Num (len $d.Proposals)}}</b><span>{{$L.T "admin.proposals"}}</span></a>
+  <a class="stat{{if $d.Flagged}} has-items{{end}}" href="#anomalies-h"><b>{{$L.Num (len $d.Flagged)}}</b><span>{{$L.T "admin.anomalies"}}</span></a>
+</nav>
 
-<section class="card" aria-labelledby="pending-h">
+<section class="card{{if not $d.PendingShops}} quiet{{end}}" aria-labelledby="pending-h">
   <h2 id="pending-h">{{$L.T "admin.pending_shops"}} ({{$L.Num (len $d.PendingShops)}})</h2>
   {{if $d.PendingShops}}
   <div class="table-scroll"><table class="cards">
@@ -24,16 +24,16 @@
         <td class="full" data-label="{{$L.T "admin.owner"}}">{{.OwnerName}}<br><span class="small muted">{{.OwnerEmail}}</span></td>
         <td class="actions full">
           <form method="post" action="/admin/shops/{{.ID}}/status"><input type="hidden" name="status" value="verified"><button class="btn small" type="submit">{{$L.T "admin.verify"}}</button></form>
-          <form method="post" action="/admin/shops/{{.ID}}/status"><input type="hidden" name="status" value="suspended"><button class="btn danger small" type="submit">{{$L.T "admin.suspend"}}</button></form>
+          <details class="confirm"><summary class="small">{{$L.T "admin.suspend"}}</summary><form method="post" action="/admin/shops/{{.ID}}/status"><input type="hidden" name="status" value="suspended"><button class="btn danger solid small" type="submit">{{$L.T "admin.suspend_yes"}}</button></form></details>
         </td>
       </tr>
     {{end}}
     </tbody>
   </table></div>
-  {{else}}<p class="muted">{{$L.T "admin.empty"}}</p>{{end}}
+  {{else}}<p class="muted quiet-note">{{template "ico" "check"}}<span>{{$L.T "admin.empty"}}</span></p>{{end}}
 </section>
 
-<section class="card" aria-labelledby="reports-h">
+<section class="card{{if not $d.Reports}} quiet{{end}}" aria-labelledby="reports-h">
   <h2 id="reports-h">{{$L.T "admin.reports"}} ({{$L.Num (len $d.Reports)}})</h2>
   {{if $d.Reports}}
   <div class="table-scroll"><table>
@@ -52,10 +52,10 @@
     {{end}}
     </tbody>
   </table></div>
-  {{else}}<p class="muted">{{$L.T "admin.empty"}}</p>{{end}}
+  {{else}}<p class="muted quiet-note">{{template "ico" "check"}}<span>{{$L.T "admin.empty"}}</span></p>{{end}}
 </section>
 
-<section class="card" aria-labelledby="proposals-h">
+<section class="card{{if not $d.Proposals}} quiet{{end}}" aria-labelledby="proposals-h">
   <h2 id="proposals-h">{{$L.T "admin.proposals"}} ({{$L.Num (len $d.Proposals)}})</h2>
   {{if $d.Proposals}}
   <div class="table-scroll"><table>
@@ -73,10 +73,10 @@
     {{end}}
     </tbody>
   </table></div>
-  {{else}}<p class="muted">{{$L.T "admin.empty"}}</p>{{end}}
+  {{else}}<p class="muted quiet-note">{{template "ico" "check"}}<span>{{$L.T "admin.empty"}}</span></p>{{end}}
 </section>
 
-<section class="card" aria-labelledby="anomalies-h">
+<section class="card{{if not $d.Flagged}} quiet{{end}}" aria-labelledby="anomalies-h">
   <h2 id="anomalies-h">{{$L.T "admin.anomalies"}} ({{$L.Num (len $d.Flagged)}})</h2>
   <p class="small muted">{{$L.T "admin.anomalies_hint"}}</p>
   {{if $d.Flagged}}
@@ -90,13 +90,13 @@
         <td class="num">{{$L.Money .Price}}</td>
         <td class="actions">
           <form method="post" action="/admin/listings/{{.ID}}/anomaly"><input type="hidden" name="hide" value="0"><button class="btn small" type="submit">{{$L.T "admin.price_ok"}}</button></form>
-          <form method="post" action="/admin/listings/{{.ID}}/anomaly"><input type="hidden" name="hide" value="1"><button class="btn danger small" type="submit">{{$L.T "admin.price_wrong"}}</button></form>
+          <details class="confirm"><summary class="small">{{$L.T "admin.price_wrong"}}</summary><form method="post" action="/admin/listings/{{.ID}}/anomaly"><input type="hidden" name="hide" value="1"><button class="btn danger solid small" type="submit">{{$L.T "admin.hide_yes"}}</button></form></details>
         </td>
       </tr>
     {{end}}
     </tbody>
   </table></div>
-  {{else}}<p class="muted">{{$L.T "admin.empty"}}</p>{{end}}
+  {{else}}<p class="muted quiet-note">{{template "ico" "check"}}<span>{{$L.T "admin.empty"}}</span></p>{{end}}
 </section>
 
 <section class="card" aria-labelledby="sources-h">
@@ -120,7 +120,7 @@
   <div class="table-scroll"><table>
     <thead><tr><th scope="col">{{$L.T "admin.when"}}</th><th scope="col">{{$L.T "admin.who"}}</th><th scope="col">{{$L.T "admin.action"}}</th><th scope="col">{{$L.T "admin.target"}}</th></tr></thead>
     <tbody>
-    {{range $d.Audit}}<tr><td class="small">{{$L.Date .CreatedAt}}</td><td class="small">{{if .ActorEmail}}{{.ActorEmail}}{{else}}system{{end}}</td><td>{{.Action}}</td><td>{{.EntityType}} #{{.EntityID}}</td></tr>{{end}}
+    {{range $d.Audit}}<tr><td class="small">{{$L.Date .CreatedAt}}</td><td class="small">{{if .ActorEmail}}{{.ActorEmail}}{{else}}{{$L.T "admin.system"}}{{end}}</td><td>{{.Action}}</td><td>{{.EntityType}} #{{.EntityID}}</td></tr>{{end}}
     </tbody>
   </table></div>{{end}}
 </section>

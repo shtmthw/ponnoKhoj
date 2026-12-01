@@ -1,85 +1,348 @@
 {
- "description": "Product titles observed on 2026-11-10 on the approved shops' product pages for each reference-catalog product, keyed by product page slug. The matching test checks every catalog product matches its own titles.",
+ "description": "Product titles observed on the approved shops' product pages for each reference-catalog product (2026-11-10, extended 2026-11-29 and 2026-11-30), keyed by the product's English name. The matching test checks every catalog product matches its own titles and no other product's.",
  "titles": {
-  "tp-link-archer-c6-ac1200-gigabit-router": {
+  "Archer C6 AC1200 Gigabit Router": {
    "startech": "TP-Link Archer C6 AC1200 Dual Band Gigabit WiFi Router",
-   "techland": "TP-Link Archer C6 AC1200 Wireless MU-MIMO Gigabit 4 Antenna Router"
+   "techland": "TP-Link Archer C6 AC1200 Wireless MU-MIMO Gigabit 4 Antenna Router",
+   "pchouse": "TP-Link Archer C6 AC1200 1200mbps Wireless MU-MIMO Gigabit Router",
+   "computervillage": "TP-Link Archer C6 AC1200 Wireless MU-MIMO Gigabit Router",
+   "skyland": "TP-Link Archer C6 V6.0 AC1200 Mbps Gigabit Dual-Band Wi-Fi Router"
   },
-  "tenda-ac8-ac1200-router": {
+  "AC8 AC1200 Gigabit Wi-Fi Router": {
    "startech": "Tenda AC8 AC1200 Dual-Band Gigabit Wi-Fi Router",
-   "techland": "Tenda AC8 AC1200 Dual-Band Gigabit Smart Wi-Fi Router"
+   "techland": "Tenda AC8 AC1200 Dual-Band Gigabit Smart Wi-Fi Router",
+   "pchouse": "Tenda AC8 AC1200 Dual-Band 4 Antenna Gigabit Smart Wi-Fi Router",
+   "computervillage": "Tenda AC8 AC1200 Dual-Band Wi-Fi Router",
+   "skyland": "Tenda AC8 AC1200 Dual-Band Gigabit Wi-Fi Router"
   },
-  "tp-link-deco-x20-ax1800-router-2-pack": {
+  "Deco X20 AX1800 Mesh Router (2 Pack)": {
    "startech": "TP-Link Deco X20 AX1800 Dual-Band Mesh Router (2 Pack)",
-   "techland": "TP-Link Deco X20 AX1800 Whole Home Mesh Wi-Fi 6 Router (2 Pack)"
+   "techland": "TP-Link Deco X20 AX1800 Whole Home Mesh Wi-Fi 6 Router (2 Pack)",
+   "pchouse": "TP-Link Deco X20 AX1800 Whole Home Mesh Wi-Fi 6 Router 2 Pack",
+   "computervillage": "TP-Link Deco X20 AX1800 Dual-Band Mesh Router 2 Pack"
   },
-  "mercusys-mw300re-range-extender": {
+  "MW300RE 300Mbps Wi-Fi Range Extender": {
    "startech": "Mercusys MW300RE 300Mbps Wi-Fi Range Extender",
    "techland": "Mercusys  MW300RE 300Mbps Wi-Fi Range Extender"
   },
-  "logitech-b170-mouse": {
+  "B170 Wireless Mouse": {
    "startech": "Logitech B170 Wireless Mouse",
-   "techland": "Logitech B170 Wireless Mouse"
+   "techland": "Logitech B170 Wireless Mouse",
+   "pchouse": "Logitech B170 Wireless Mouse",
+   "computervillage": "Logitech B170 Wireless Mouse",
+   "skyland": "Logitech B170 Wireless Mouse"
   },
-  "a4tech-4200n-keyboard-mouse-combo": {
+  "4200N Wireless Keyboard Mouse Combo": {
    "startech": "A4TECH 4200N Wireless Keyboard Mouse Combo",
-   "techland": "A4TECH 4200N Wireless Keyboard Mouse Combo"
+   "techland": "A4TECH 4200N Wireless Keyboard Mouse Combo",
+   "pchouse": "A4TECH 4200N Wireless Keyboard Mouse Combo",
+   "computervillage": "A4 Tech 4200N Black Wireless Keyboard & Padless Mouse Combo"
   },
-  "anker-zolo-10000mah-power-bank": {
+  "24G11E2 180Hz FHD IPS Gaming Monitor": {
+   "startech": "AOC 24G11E2 23.8\" 180Hz FHD FAST IPS Gaming Monitor",
+   "techland": "AOC 24G11E2 23.8 Inch 180Hz FHD FAST IPS Gaming Monitor",
+   "skyland": "AOC 24G11E2 23.8\" 180Hz FHD FAST IPS Gaming Monitor"
+  },
+  "Zolo 10000mAh 35W Power Bank": {
    "startech": "Anker Zolo 10000mAh 35W Power Bank With Built-in Dual Type-C Cable",
    "techland": "Anker Zolo 10000mAh 35W Power Bank With Built-in Dual Type-C Cable"
   },
-  "anker-zolo-20000mah-power-bank": {
+  "Zolo 20000mAh 22.5W Power Bank": {
    "startech": "Anker Zolo 20000mAh 22.5W Power Bank with Built-in Type-C Cable",
-   "techland": "Anker Zolo 20000mAh 22.5W Fast Charging Power Bank with Built-in Type-C Cable"
+   "techland": "Anker Zolo 20000mAh 22.5W Fast Charging Power Bank with Built-in Type-C Cable",
+   "computervillage": "Anker Zolo 20000mAh Power Bank with Built-in Type-C Cable",
+   "skyland": "Anker Zolo 20000mAh 22.5W Power Bank with Built-in Type-C Cable"
   },
-  "baseus-qpow-pro-10000mah-20w-power-bank": {
+  "Qpow Pro 10000mAh 20W Power Bank": {
    "startech": "Baseus Qpow Pro 10000mAh 20W Digital Display Fast Charge Power Bank",
-   "techland": "Baseus Qpow PRO 10000mAh 20W fast Charger Power bank (White)"
+   "techland": "Baseus Qpow PRO 10000mAh 20W fast Charger Power bank (White)",
+   "skyland": "Baseus Qpow Pro 10000mAh 20W Digital Display Fast Charge Power Bank"
   },
-  "sandisk-cruzer-glide-32gb-flash-drive": {
+  "Cruzer Glide 32GB USB 3.0 Pendrive": {
    "startech": "SanDisk Cruzer Glide CZ600 32GB USB 3.0 Black Pendrive",
    "techland": "SanDisk Cruzer Glide CZ600 32GB USB 3.0 Black Pendrive"
   },
-  "sandisk-cruzer-glide-128gb-flash-drive": {
+  "Cruzer Glide 128GB USB 3.0 Flash Drive": {
    "startech": "SanDisk Cruzer Glide 128GB USB 3.0 Flash Drive (SDCZ600-128G-G35)",
-   "techland": "SANDISK CRUZER GLIDE 128GB USB 3.0 FLASH DRIVE"
+   "techland": "SANDISK CRUZER GLIDE 128GB USB 3.0 FLASH DRIVE",
+   "pchouse": "SanDisk Cruzer Glide CZ600 128GB USB 3.0 Pen Drive"
   },
-  "adata-uv150-32gb-pendrive": {
+  "UV150 32GB USB Mobile Disk": {
    "startech": "Adata UV150 32GB USB 3.2 Mobile Disk Pendrive",
-   "techland": "Adata UV150 32GB USB 3.1 Mobile Disk Pen drive"
+   "techland": "Adata UV150 32GB USB 3.1 Mobile Disk Pen drive",
+   "computervillage": "Adata UV150 32GB Black USB 3.2 Pen Drive"
   },
-  "apacer-ah356-64gb-flash-drive": {
+  "AH356 64GB USB 3.2 Gen 1 Flash Drive": {
    "startech": "Apacer AH356 64GB USB 3.2 Gen 1 Flash Drive",
    "techland": "APACER AH356 64GB USB 3.2 GEN 1 FLASH DRIVE"
   },
-  "crucial-8gb-ddr4-3200mhz-laptop-ram": {
+  "8GB DDR4 3200MHz Laptop RAM": {
    "startech": "Crucial 8GB Single DDR4 3200MHz Laptop RAM",
-   "techland": "Crucial 8GB DDR4 3200mhz SODIMM Laptop Ram"
+   "techland": "Crucial 8GB DDR4 3200mhz SODIMM Laptop Ram",
+   "computervillage": "Crucial 8GB Single DDR4 3200MHz Laptop RAM"
   },
-  "anker-soundcore-p30i-anc-tws-earbuds": {
+  "Soundcore P30i": {
    "startech": "Anker Soundcore P30i",
-   "techland": "Anker Soundcore P30i ANC TWS Earbuds"
+   "techland": "Anker Soundcore P30i ANC TWS Earbuds",
+   "pchouse": "Anker Soundcore P30i ANC True Wireless Earbuds",
+   "computervillage": "Anker Soundcore P30i ANC Wireless Earbuds"
   },
-  "xiaomi-redmi-buds-6-active-earbuds": {
+  "Redmi Buds 6 Active": {
    "startech": "Xiaomi Redmi Buds 6 Active",
    "techland": "Xiaomi Redmi Buds 6 Active True Wireless Earbuds"
   },
-  "edifier-x2s-true-wireless-earbuds": {
+  "X2s True Wireless Earbuds": {
    "startech": "Edifier X2s True Wireless Earbuds",
-   "techland": "EDIFIER X2S TRUE WIRELESS SEMI-IN-EAR EARBUDS"
+   "techland": "EDIFIER X2S TRUE WIRELESS SEMI-IN-EAR EARBUDS",
+   "pchouse": "Edifier X2s True Wireless In ear Bluetooth Earbuds"
   },
-  "edifier-r12u-speaker": {
+  "R12U Speaker": {
    "startech": "Edifier R12U USB powered Multimedia speaker",
-   "techland": "Edifier R12U Stereo Computer Speaker"
+   "techland": "Edifier R12U Stereo Computer Speaker",
+   "skyland": "Edifier R12U USB powered Multimedia speaker"
   },
-  "edifier-mp100-plus-portable-bluetooth-speaker": {
+  "MP100 Plus Portable Bluetooth Speaker": {
    "startech": "Edifier MP100 Plus Portable Bluetooth Speaker",
-   "techland": "EDIFIER MP100 PLUS PORTABLE BLUETOOTH SPEAKER"
+   "techland": "EDIFIER MP100 PLUS PORTABLE BLUETOOTH SPEAKER",
+   "computervillage": "Edifier MP100 Plus Portable Bluetooth Speaker Black"
   },
-  "aoc-24g11e2-gaming-monitor": {
-   "startech": "AOC 24G11E2 23.8\" 180Hz FHD FAST IPS Gaming Monitor",
-   "techland": "AOC 24G11E2 23.8 Inch 180Hz FHD FAST IPS Gaming Monitor"
+  "TL-WN725N 150Mbps Nano USB Wi-Fi Adapter": {
+   "startech": "TP-Link TL-WN725N 150Mbps USB WiFi Adapter",
+   "techland": "TP-LINK TL-WN725N 150Mbps Wireless N Nano USB LAN Card",
+   "computervillage": "TP-LINK TL-WN725N 150Mbps Wireless N Nano USB Adapter",
+   "skyland": "TP-Link TL-WN725N Nano 150Mbps Single Band Wi-Fi USB Adapter"
+  },
+  "F3 300Mbps Router": {
+   "startech": "Tenda F3 300mbps WiFi Router",
+   "techland": "Tenda F3 300 Mbps Wireless Router",
+   "pchouse": "Tenda F3 300Mbps Wi-Fi Router",
+   "computervillage": "Tenda F3 300Mbps Wireless Router",
+   "skyland": "Tenda F3 300 Mbps Ethernet Single-Band Wi-Fi Router"
+  },
+  "Tapo C200 2MP Pan/Tilt Wi-Fi Camera": {
+   "startech": "TP-Link Tapo C200 2MP Home Security Wi-Fi Dome IP Camera",
+   "pchouse": "TP-Link Tapo C200 2MP Home Security Wi-Fi Dome IP Camera",
+   "computervillage": "TP-Link Tapo C200 2MP Home Security Wi-Fi Dome IP Camera"
+  },
+  "T13": {
+   "startech": "QCY T13",
+   "pchouse": "QCY T13 Touch Control ENC True Wireless Smart Earbuds",
+   "skyland": "QCY T13 ENC True Wireless Earbuds"
+  },
+  "AC12G AC1300 Dual Band Gigabit Router": {
+   "startech": "Mercusys AC12G AC1300 1300Mbps Dual Band Gigabit Router",
+   "techland": "MERCUSYS AC12G AC1300 WIRELESS DUAL BAND GIGABIT ROUTER",
+   "pchouse": "Mercusys AC12G AC1300 1300Mbps Dual Band Gigabit Router",
+   "computervillage": "Mercusys AC12G AC1300 1300Mbps Dual Band Gigabit Router",
+   "skyland": "Mercusys AC12G AC1300 Dual Band Wireless Gigabit Router"
+  },
+  "MX Master 3S Wireless Mouse": {
+   "startech": "Logitech MX MASTER 3S High-performance Wireless Mouse",
+   "techland": "LOGITECH MX MASTER 3S ADVANCED WIRELESS MOUSE",
+   "pchouse": "Logitech MX MASTER 3S High-performance Wireless Mouse",
+   "computervillage": "Logitech MX MASTER 3S High-performance Wireless Mouse",
+   "skyland": "Logitech MX MASTER 3S High-performance Wireless Mouse"
+  },
+  "MK215 Wireless Keyboard Mouse Combo": {
+   "startech": "Logitech MK215 Wireless Keyboard & Mouse Combo",
+   "techland": "Logitech MK215 Wireless Keyboard Mouse Combo",
+   "pchouse": "Logitech MK215 Wireless Keyboard Mouse Combo",
+   "computervillage": "Logitech MK215 Wireless Keyboard & Mouse Combo",
+   "skyland": "Logitech MK215 Wireless Keyboard & Mouse Combo"
+  },
+  "M90 USB Wired Mouse": {
+   "startech": "Logitech M90 USB Mouse",
+   "techland": "Logitech M90 Wired USB Mouse",
+   "pchouse": "Logitech M90 USB Contoured Shape MOUSE",
+   "computervillage": "Logitech M90 USB Mouse",
+   "skyland": "Logitech M90 USB Mouse"
+  },
+  "M331 Silent Plus Wireless Mouse": {
+   "startech": "Logitech M331 SILENT PLUS Wireless USB Mouse",
+   "techland": "Logitech M331 SILENT PLUS Wireless Mouse",
+   "pchouse": "Logitech M331 SILENT PLUS Wireless USB Mouse",
+   "computervillage": "Logitech M331 Black Wireless Mouse",
+   "skyland": "Logitech M331 SILENT PLUS Wireless USB Mouse"
+  },
+  "K120 USB Keyboard": {
+   "startech": "Logitech K120 USB Keyboard With Bangla",
+   "techland": "LOGITECH K120 USB KEYBOARD (ENGLISH LAYOUT)",
+   "pchouse": "LOGITECH K120 USB KEYBOARD",
+   "computervillage": "Logitech K120 USB Keyboard",
+   "skyland": "Logitech K120 USB Keyboard With Bangla"
+  },
+  "H390 USB Headset with Microphone": {
+   "startech": "Logitech H390 Stereo Headset With Microphone",
+   "techland": "Logitech H390 Stereo Headset With Microphone (USB)",
+   "pchouse": "LOGITECH H390 STEREO CLEARCHAT COMFORT / USB HEADSET",
+   "computervillage": "Logitech H390 Stereo USB Headset With Microphone",
+   "skyland": "Logitech H390 Stereo USB Headset with Microphone"
+  },
+  "G102 Lightsync Gaming Mouse": {
+   "startech": "Logitech G102 LIGHTSYNC RGB USB Gaming Mouse",
+   "techland": "Logitech G102-LIGHTSYNC RGB Wired Gaming Mouse",
+   "pchouse": "Logitech G102 Lightsync RGB USB Gaming Mouse Black",
+   "computervillage": "Logitech G102 Lightsync Black Gaming Mouse",
+   "skyland": "Logitech G102 LIGHTSYNC RGB USB Gaming Mouse"
+  },
+  "C270 HD Webcam": {
+   "startech": "Logitech C270 HD Webcam",
+   "techland": "Logitech C270 HD Webcam",
+   "pchouse": "LOGITECH C270 HD WEBCAM",
+   "computervillage": "Logitech C270 Webcam",
+   "skyland": "Logitech C270 HD Webcam"
+  },
+  "A400 240GB 2.5-inch SATA SSD": {
+   "startech": "Kingston A400 240GB 2.5 inch SATA 3 Internal SSD",
+   "pchouse": "Kingston A400 240GB 2.5 Inch SATA 3 Internal SSD",
+   "computervillage": "Kingston 2.5 inch A400 240GB SATA 3 Internal SSD"
+  },
+  "Go 4": {
+   "startech": "JBL GO 4",
+   "techland": "JBL GO 4 Portable Bluetooth Waterproof Speaker",
+   "pchouse": "JBL GO 4 Portable Bluetooth Waterproof Speaker",
+   "computervillage": "JBL GO 4",
+   "skyland": "JBL GO 4 Portable Waterproof Speaker"
+  },
+  "Archer C80 AC1900 Gigabit Router": {
+   "startech": "TP-Link Archer C80 AC1900 Dual-Band Gigabit WiFi Router",
+   "techland": "TP-Link Archer C80 AC1900 4 ANTENNA Wireless Gigabit Dual-Band Router",
+   "pchouse": "TP-Link Archer C80 AC1900 Wireless Gigabit Dual-Band MU-MIMO Router",
+   "computervillage": "TP-Link Archer C80 AC1900 Wireless MU-MIMO Wi-Fi Router"
+  },
+  "Archer C64 AC1200 Gigabit Router": {
+   "startech": "TP-Link Archer C64 AC1200 Dual-Band Gigabit WiFi Router",
+   "techland": "TP-Link Archer C64 AC1200 1200mbps 4 Antenna Dual-Band Wireless Router",
+   "pchouse": "TP-Link Archer C64 AC1200 1200mbps Dual-Band Wireless MU-MIMO Router",
+   "computervillage": "TP-Link Archer C64 AC1200 1200mbps Dual-Band Wireless MU-MIMO Router",
+   "skyland": "TP-Link Archer C64 Wireless & Ethernet Dual-Band AC1200 Mbps Gigabit Router"
+  },
+  "OP-620D USB Optical Mouse": {
+   "startech": "A4TECH OP-620D 2X Click Optical Mouse",
+   "computervillage": "A4TECH OP-620D 2X Click Optical Mouse",
+   "skyland": "A4TECH OP-620D 2X Click Optical Mouse"
+  },
+  "Watch 5 Active": {
+   "startech": "Redmi Watch 5 Active",
+   "techland": "Xiaomi Redmi Watch 5 Active 5ATM Water Resistance BT Calling Smart Watch",
+   "pchouse": "Redmi Watch 5 Active BT calling Smart watch",
+   "computervillage": "Redmi Watch 5 Active"
+  },
+  "TL-WR840N 300Mbps Wi-Fi Router": {
+   "startech": "TP-Link TL-WR840N 300Mbps Wireless Router",
+   "techland": "TP-Link TL-WR840N V2 300Mbps Wireless Router (Dual External Antennas)",
+   "pchouse": "TP-Link TL-WR840N 300Mbps Wireless Router",
+   "computervillage": "TP-Link TL-WR840N V2 300Mbps Wireless N Speed Router"
+  },
+  "NV3 500GB M.2 NVMe SSD": {
+   "startech": "Kingston NV3 500GB M.2 PCIe Gen 4.0 NVMe SSD",
+   "techland": "Kingston NV3 500GB NVMe M.2 2280 PCIe Gen4 Internal SSD",
+   "pchouse": "Kingston NV3 500GB M.2 PCIe Gen 4.0 NVMe SSD",
+   "skyland": "Kingston NV3 500GB M.2 PCIe Gen 4.0 NVMe SSD"
+  },
+  "W820NB Plus Wireless Over-Ear Headphones": {
+   "startech": "Edifier W820NB Plus Wireless Noise Cancellation Over-Ear Headphones",
+   "pchouse": "Edifier W820NB Plus Grey Over-Ear Bluetooth Headphone"
+  },
+  "Ultra 64GB microSDXC UHS-I Memory Card": {
+   "startech": "SanDisk Ultra 64GB Class-10 100mbps Micro SDXC UHS-I Memory Card",
+   "pchouse": "SanDisk Ultra 64GB Class-10 100mbps Micro SDXC UHS-I Memory Card"
+  },
+  "15-fd0176TU Core i3 13th Gen Laptop": {
+   "startech": "HP 15-fd0176TU Intel Core i3 13th Gen 15.6\" FHD Laptop",
+   "techland": "HP 15-fd0176TU Core i3 13th Gen 16GB RAM 512GB SSD 15.6-Inch FHD Laptop",
+   "pchouse": "HP 15-fd0176TU Intel Core i3 13th Gen 15.6 inch FHD Laptop",
+   "computervillage": "HP 15-fd0176TU Intel Core i3 13th Gen 15.6\" FHD Laptop",
+   "skyland": "HP 15-fd0176TU Intel Core i3 13th Gen 15.6\" FHD Laptop"
+  },
+  "15-fd0807TU Core i3 13th Gen Laptop": {
+   "startech": "HP 15-fd0807TU Intel Core i3 13th Gen 15.6\" FHD Laptop",
+   "techland": "HP 15-fd0807TU Core i3 13th Gen 8GB RAM 512GB SSD 15.6-Inch FHD Laptop",
+   "pchouse": "HP 15-fd0807TU Intel Core i3 13th Gen 15.6\" FHD Laptop",
+   "skyland": "HP 15-fd0807TU Intel Core i3 13th Gen 15.6\" FHD Laptop"
+  },
+  "15-fd0180TU Core i3 13th Gen Laptop": {
+   "startech": "HP 15-fd0180TU Intel Core i3 13th Gen 15.6\" FHD Laptop",
+   "techland": "HP 15-fd0180TU Intel Core i3 1315U 16GB RAM 512GB SSD 15.6 Inch FHD Laptop",
+   "pchouse": "HP 15-fd0180TU Intel Core i3 13th Gen 15.6\" FHD Laptop",
+   "computervillage": "HP 15-fd0180TU Intel Core i3 13th Gen 15.6\" FHD Laptop",
+   "skyland": "HP 15-fd0180TU Intel Core i3 13th Gen 15.6\" FHD Laptop"
+  },
+  "Victus 15-fb3166AX Ryzen 5 8645HS Gaming Laptop": {
+   "startech": "HP Victus Gaming 15-fb3166AX Ryzen 5 8645HS RTX 2050 4GB Graphics 15.6\" FHD Gaming Laptop",
+   "techland": "HP Victus Gaming 15-fb3166AX AMD Ryzen 5 8645HS 8GB DDR5 512GB SSD 15.6 Inch FHD Laptop",
+   "pchouse": "HP Victus Gaming 15-fb3166AX AMD Ryzen 5 8645HS 8GB DDR5 512GB SSD 15.6 Inch FHD Laptop",
+   "skyland": "HP Victus Gaming 15-fb3166AX Ryzen 5 8645HS RTX 2050 4GB Graphics 15.6\" FHD Gaming Laptop"
+  },
+  "Victus 15-fb3180AX Ryzen 7 7445H RTX 3050 Gaming Laptop": {
+   "startech": "HP Victus Gaming 15-fb3180AX Ryzen 7 7445H RTX 3050 4GB Graphics 15.6\" FHD Gaming Laptop",
+   "techland": "HP Victus Gaming 15-fb3180AX Ryzen 7 7445H 15.6 inch FHD Gaming Laptop with RTX 3050 4GB Graphics",
+   "pchouse": "HP Victus Gaming 15-fb3180AX Ryzen 7 7445H RTX 3050 4GB Graphics 15.6\" FHD Gaming Laptop",
+   "skyland": "HP Victus Gaming 15-fb3180AX Ryzen 7 7445H 8GB 1TB RTX 3050 4GB GPU 15.6\" FHD Gaming Laptop"
+  },
+  "TUF Gaming A16 FA607NUG Ryzen 7 7445HS Gaming Laptop": {
+   "startech": "ASUS TUF Gaming A16 FA607NUG Ryzen 7 7445HS 16\" FHD+ Gaming Laptop",
+   "pchouse": "Asus TUF Gaming A16 FA607NUG AMD Ryzen 7 7445HS 16GB RAM 512GB SSD RTX 4050 6GB 16\" 144Hz WUXGA Gaming Laptop",
+   "computervillage": "ASUS TUF Gaming A16 FA607NUG Ryzen 7 7445HS 16 Inch FHD+ Gaming Laptop"
+  },
+  "Vivobook 15 X1504VA-NJ263W Core i7 13th Gen Laptop": {
+   "pchouse": "ASUS Vivobook 15 X1504VA-NJ263W Core i7 13th Gen 15.6\" FHD Laptop",
+   "computervillage": "ASUS Vivobook 15 X1504VA-NJ263W Core i7 13th Gen 15.6 Inch FHD Laptop"
+  },
+  "IdeaPad Slim 3 15IRH8 Core i5 13th Gen 8GB Laptop": {
+   "startech": "Lenovo IdeaPad Slim 3 15IRH8 Core i5 13th Gen 8GB RAM 15.6\" FHD Military Grade Laptop With FreeDOS",
+   "skyland": "Lenovo IdeaPad Slim 3 15IRH8 13th Gen Intel Core i5-13420H 8GB 512GB 15.6” FHD Laptop"
+  },
+  "Pro 15 Essential PV15250 Core 3 100U Laptop": {
+   "startech": "Dell Pro 15 Essential PV15250 Core 3 100U 15.6\" FHD Laptop",
+   "techland": "Dell Pro 15 PV15250 Essential Core 3 100U 15.6 INCH FHD Laptop",
+   "pchouse": "Dell Pro 15 Essential PV15250 Core 3 100U 15.6\" FHD Laptop",
+   "computervillage": "Dell Pro 15 Essential PV15250 Core 3 100U 15.6\" FHD Laptop",
+   "skyland": "Dell Pro 15 Essential PV15250 Core 3 100U 8GB RAM 512GB SSD 15.6\" FHD Laptop"
+  },
+  "MacBook Air M2 13.6-inch": {
+   "startech": "MacBook Air M2 Chip 13.6-inch",
+   "pchouse": "Apple MacBook Air (2022) Apple M2 Chip 13.6 Inch Liquid Retina Display 8GB RAM 256GB SSD Midnight",
+   "computervillage": "Apple MacBook Air (2022) Apple M2 Chip 13.6-Inch Liquid Retina Display 8GB RAM 256GB SSD Midnight"
+  },
+  "Miniket Rice 5 kg": {
+   "agora": "Pran miniket rice 5kg"
+  },
+  "Nazirshail Rice 5 kg": {
+   "agora": "Teer nazirshail rice 5kg pkt bd"
+  },
+  "Chinigura Rice 1 kg": {
+   "agora": "Rupchanda chinigura rice 1kg"
+  },
+  "Atta 2 kg": {
+   "agora": "Fresh atta white 2kg pkt"
+  },
+  "Maida 2 kg": {
+   "agora": "Teer maida 2kg pkt"
+  },
+  "Soyabean Oil 2 L": {
+   "agora": "Rupchanda soyabean oil 2ltr"
+  },
+  "Soyabean Oil 5 L": {
+   "agora": "Fresh soyabean oil 5ltr ctnr"
+  },
+  "Mustard Oil 1 L": {
+   "agora": "Teer mustard oil 1ltr btl"
+  },
+  "Sugar 1 kg": {
+   "agora": "Teer sugar 1kg pkt"
+  },
+  "Salt 1 kg": {
+   "agora": "Aci salt 1kg pack"
+  },
+  "Masoor Dal 1 kg": {
+   "agora": "Pran mushur dal 1 kg"
+  },
+  "Taaza Tea 450 g": {
+   "agora": "Brooke bond taaza tea 450g"
+  },
+  "Drinking Water 2 L": {
+   "agora": "Fresh drinking water 2ltr btl"
   }
  }
 }

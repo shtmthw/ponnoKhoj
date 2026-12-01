@@ -172,10 +172,12 @@ func TestOnlinePipelineEndToEnd(t *testing.T) {
 		t.Fatalf("first online answer = %+v", first.Online)
 	}
 	var got searchJSON
-	waitFor(t, "the demo shop offer to be cached", 20*time.Second, func() bool {
+	// The worker stores the offer a moment before it records the refresh
+	// attempt, so wait for both: an offer, and the refresh no longer pending.
+	waitFor(t, "the demo shop offer to be cached and the refresh recorded", 20*time.Second, func() bool {
 		got = searchJSON{}
 		apiGet(t, a.server.URL, path, &got)
-		return len(got.Online.Offers) > 0
+		return len(got.Online.Offers) > 0 && !got.Online.Refreshing
 	})
 	// Exactly the 5 kg product matched: the 1 kg and 25 kg rice and the
 	// other rice on the demo shop's result page were rejected by matching.
@@ -666,15 +668,20 @@ func TestHTMLFlowEndToEnd(t *testing.T) {
 	if !strings.Contains(body, "Karim General Store") || !strings.Contains(body, "৳135.50") || !strings.Contains(body, "45 Market Road") || !strings.Contains(body, "Directions") {
 		t.Errorf("verified shop's listing not shown within the radius")
 	}
-	if !strings.Contains(body, "Shops within 3.0 km of your location") || !strings.Contains(body, "1 shop</span>") {
+	if !strings.Contains(body, "Shops within 3 km of your location") || !strings.Contains(body, "1 shop</span>") {
 		t.Errorf("result scope summary missing")
 	}
 	// ...and not outside it (the shop is 1 km away; search 500 m, and from
-	// a point 10 km away).
-	if strings.Contains(search(shopper, 500, w.center), "Karim General Store") {
+	// a point 10 km away). An empty radius then names the nearest shops that
+	// list the product, apart from the results and with their distance.
+	scoped, nearest, _ := strings.Cut(search(shopper, 500, w.center), "Nearest shops that list it")
+	if strings.Contains(scoped, "Karim General Store") || !strings.Contains(scoped, "No shop within this radius lists this product yet") {
 		t.Error("shop 1 km away found with a 500 m radius")
 	}
-	if strings.Contains(search(shopper, 3000, w.north(10_000)), "Karim General Store") {
+	if !strings.Contains(nearest, "Karim General Store") || !strings.Contains(nearest, " away</strong>") {
+		t.Error("an empty radius does not name the nearest shop with its distance")
+	}
+	if scoped, _, _ := strings.Cut(search(shopper, 3000, w.north(10_000)), "Nearest shops that list it"); strings.Contains(scoped, "Karim General Store") {
 		t.Error("shop found from 9 km away with a 3 km radius")
 	}
 	// Bangla query, Bangla page.
@@ -684,13 +691,31 @@ func TestHTMLFlowEndToEnd(t *testing.T) {
 		t.Errorf("Bangla search = %d", code)
 	}
 	// Searching by district works with no coordinates and no JavaScript.
-	if code, body, _ := shopper.get(fmt.Sprintf("/search?q=kalijira&mode=local&district=%d", w.areaID)); code != 200 || !strings.Contains(body, "Karim General Store") || !strings.Contains(body, "Shops across all of Chattogram district") {
+	code, body, _ = shopper.get(fmt.Sprintf("/search?q=kalijira&mode=local&district=%d", w.areaID))
+	if code != 200 || !strings.Contains(body, "Karim General Store") || !strings.Contains(body, "Shops across all of Chattogram district") {
 		t.Errorf("district search = %d", code)
+	}
+	// Its maps start over Chattogram, not over Dhaka (which sorts after it).
+	if want := fmt.Sprintf(`data-lat="%v" data-lng="%v" data-zoom="10"`, w.center.Lat, w.center.Lng); !strings.Contains(body, want) {
+		t.Errorf("district search map does not start over the district (want %s)", want)
+	}
+	// The last place searched is remembered on this device: the home form
+	// starts there next time.
+	if code, body, _ := shopper.get("/"); code != 200 || !strings.Contains(body, fmt.Sprintf(`<option value="%d" selected>`, w.areaID)) || !strings.Contains(body, "Your last area, remembered on this device.") {
+		t.Errorf("home page does not start from the last searched area: %d", code)
 	}
 	// The public shop page.
 	code, body, _ = shopper.get("/shops/" + shopID)
 	if code != 200 || !strings.Contains(body, "Karim General Store") || !strings.Contains(body, "Kalijira Rice 1 kg") || !strings.Contains(body, `data-map`) || !strings.Contains(body, "openstreetmap.org/directions") {
 		t.Errorf("public shop page = %d", code)
+	}
+	// Its prices link to the same product around the shop; a search by
+	// product alone puts the product's name in the (required) search box.
+	if !strings.Contains(body, fmt.Sprintf("/search?product=%d&amp;mode=all&amp;where=point&amp;lat=", rice)) {
+		t.Error("shop page product link does not search around the shop")
+	}
+	if code, body, _ := shopper.get(fmt.Sprintf("/search?product=%d&mode=all", rice)); code != 200 || !strings.Contains(body, `name="q" value="Kalijira Rice 1 kg"`) {
+		t.Errorf("search by product alone leaves the search box empty: %d", code)
 	}
 
 	// Reports from the shop page; the vendor's bulk upload; logout.
@@ -713,6 +738,59 @@ func TestHTMLFlowEndToEnd(t *testing.T) {
 	}
 	if !strings.Contains(search(shopper, 3000, w.center), "৳140") {
 		t.Error("bulk-uploaded price not visible to shoppers")
+	}
+	// A row of the price table saves in place (HTMX) and answers with just
+	// that row.
+	req, _ = http.NewRequest(http.MethodPost, a.server.URL+shopPath+"/listings", strings.NewReader(url.Values{
+		"product": {fmt.Sprint(rice)}, "price": {"142"}, "in_stock": {"1"}, "row": {"1"},
+	}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Origin", a.server.URL)
+	req.Header.Set("HX-Request", "true")
+	if code, body, _ := vendorB.do(req); code != 200 || !strings.HasPrefix(strings.TrimSpace(body), "<tr") || !strings.Contains(body, "Price saved.") || !strings.Contains(body, `value="142"`) || strings.Contains(body, "<html") {
+		t.Errorf("in-place save = %d: %.300s", code, body)
+	}
+	// One confirmation brings every outdated price back to fresh.
+	var sid int64
+	_, _ = fmt.Sscan(shopID, &sid)
+	listing, err := a.rt.Store.GetListingByShopProduct(ctx, db.GetListingByShopProductParams{ShopID: sid, ProductID: rice})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.rt.Store.SetListingUpdatedAt(ctx, db.SetListingUpdatedAtParams{ID: listing.ID, UpdatedAt: time.Now().Add(-40 * 24 * time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(search(shopper, 3000, w.center), "৳142") {
+		t.Error("a 40-day-old price is still shown to shoppers")
+	}
+	if code, body, _ := vendorB.get(shopPath); code != 200 || !strings.Contains(body, "Are these prices still right?") || !strings.Contains(body, "1 of your prices looks outdated") {
+		t.Errorf("owner is not asked to confirm an expired price: %d", code)
+	}
+	if code, body, _ := vendorB.get("/vendor"); code != 200 || !strings.Contains(body, "1 to check") || !strings.Contains(body, "Update prices") {
+		t.Errorf("dashboard does not flag the expired price: %d", code)
+	}
+	// A moderated (hidden) price is not the owner's to confirm, so it does
+	// not count as outdated on the dashboard: the badge could never clear.
+	if err := a.rt.Store.SetListingAutoHidden(ctx, db.SetListingAutoHiddenParams{ID: listing.ID, AutoHidden: true}); err != nil {
+		t.Fatal(err)
+	}
+	if code, body, _ := vendorB.get("/vendor"); code != 200 || strings.Contains(body, "to check") || strings.Contains(body, "Update prices") {
+		t.Errorf("dashboard counts a hidden listing as outdated: %d", code)
+	}
+	if err := a.rt.Store.SetListingAutoHidden(ctx, db.SetListingAutoHiddenParams{ID: listing.ID, AutoHidden: false}); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, hdr := vendorB.post(shopPath+"/confirm", nil); code != http.StatusSeeOther || !strings.Contains(hdr.Get("Location"), "flash.listings_confirmed") {
+		t.Errorf("confirm prices = %d -> %q", code, hdr.Get("Location"))
+	}
+	if code, body, _ := vendorB.get(shopPath); code != 200 || strings.Contains(body, "Are these prices still right?") {
+		t.Errorf("confirm prompt still shown after confirming: %d", code)
+	}
+	if !strings.Contains(search(shopper, 3000, w.center), "৳142") {
+		t.Error("a confirmed price is not back in search")
+	}
+	if code, _, _ := shopper.post(shopPath+"/confirm", nil); code != http.StatusSeeOther {
+		t.Errorf("anonymous confirm = %d, want a redirect to login", code)
 	}
 	if code, _, _ := vendorB.post("/vendor/logout", nil); code != http.StatusSeeOther {
 		t.Errorf("logout = %d", code)

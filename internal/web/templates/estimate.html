@@ -1,53 +1,65 @@
 {{define "estimate"}}
 {{$L := .L}}{{with .Data}}
-<section id="estimate" class="card estimate" aria-labelledby="estimate-h" aria-live="polite"
+<section id="estimate" class="panel estimate" aria-labelledby="estimate-h" aria-live="polite"
   {{if eq .State "pending"}}hx-get="{{.PollURL}}" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>
-  <div class="card-head">
-    <h2 id="estimate-h">{{$L.T "estimate.title"}}</h2>
-    {{if .Place}}<span class="muted small">{{$L.T "estimate.for"}} {{template "placename" (dict "L" $L "Scope" .Place)}}</span>{{end}}
+  <div class="panel-head">
+    <h2 id="estimate-h"><span class="h-ico src-estimate">{{template "ico" "range"}}</span>{{$L.T "estimate.title"}}</h2>
+    {{if .Place}}<span class="panel-count">{{$L.T "estimate.for"}} {{template "placename" (dict "L" $L "Scope" .Place)}}</span>{{end}}
   </div>
   {{if eq .State "ready"}}
-    <div class="notice"><p>{{$L.T "estimate.disclaimer"}}</p></div>
-    <p class="range">{{$L.Money .View.Low}} – {{$L.Money .View.High}}</p>
-    <div class="range-bar" aria-hidden="true"><span data-pos="{{rangePos .View.Low .View.Point .View.High}}"></span></div>
-    <div class="range-ends" aria-hidden="true"><span>{{$L.T "estimate.low"}}</span><span>{{$L.T "estimate.high"}}</span></div>
-    <p class="likely"><span>{{$L.T "estimate.most_likely"}} <strong>{{$L.Money .View.Point}}</strong></span>
-      <span class="confidence">{{$L.T "estimate.confidence"}} <span class="meter {{.View.Confidence}}" aria-hidden="true"><i></i><i></i><i></i></span> <span class="badge {{.View.Confidence}}">{{$L.T (printf "confidence.%s" .View.Confidence)}}</span></span></p>
+    <div class="est-result">
+      <div class="est-figure">
+        <p class="range">{{$L.Money .View.Low}} – {{$L.Money .View.High}}</p>
+        <div class="range-track" aria-hidden="true"><span class="range-dot" data-pos="{{rangePos .View.Low .View.Point .View.High}}"></span></div>
+        <div class="range-ends" aria-hidden="true"><span>{{$L.T "estimate.low"}}</span><span>{{$L.T "estimate.high"}}</span></div>
+      </div>
+      <dl class="est-facts">
+        <div><dt>{{$L.T "estimate.most_likely"}}</dt><dd class="price">{{$L.Money .View.Point}}</dd></div>
+        <div><dt>{{$L.T "estimate.confidence"}}</dt><dd class="confidence"><span class="meter {{.View.Confidence}}" aria-hidden="true"><i></i><i></i><i></i></span> {{$L.T (printf "confidence.%s" .View.Confidence)}}</dd></div>
+      </dl>
+    </div>
     <div class="explain">{{$L.Name .View.ExplanationEn .View.ExplanationBn}}</div>
-    <p class="small muted">{{$L.T (printf "method.%s" .View.Method)}}{{if .View.ModelID}} ({{.View.ModelID}}){{end}}
-      · {{$L.T "estimate.radius" ($L.Dist .RadiusF)}} · {{$L.T "estimate.computed"}} {{$L.Ago .View.CreatedAt}}</p>
-    {{if .View.FallbackReason}}<p class="small muted">{{$L.T "estimate.fallback"}}</p>{{end}}
+    <p class="est-method"><span class="badge method">{{$L.T (printf "method.%s" .View.Method)}}</span>{{if .View.ModelID}} <span>{{.View.ModelID}}</span>{{end}}
+      <span>{{$L.T "estimate.radius" ($L.Dist .RadiusF)}}</span> <span>{{$L.T "estimate.computed"}} {{$L.Ago .View.CreatedAt}}</span></p>
+    {{if .View.FallbackReason}}<p class="fineprint">{{$L.T "estimate.fallback"}}</p>{{end}}
+    <p class="fineprint disclaimer">{{template "ico" "info"}}<span>{{$L.T "estimate.disclaimer"}}</span></p>
     {{template "evidence" (dict "L" $L "Evidence" .View.Evidence)}}
   {{else if eq .State "pending"}}
-    <p><span class="spinner" aria-hidden="true"></span> {{$L.T "estimate.pending"}}</p>
-    <p class="small"><a href="{{.Back}}">{{$L.T "estimate.refresh"}}</a></p>
+    <div class="est-pending">
+      <div class="skeleton-range" aria-hidden="true"><span></span><span></span></div>
+      <p><span class="spinner" aria-hidden="true"></span> {{$L.T "estimate.pending"}} <a href="{{.Back}}">{{$L.T "estimate.refresh"}}</a></p>
+    </div>
   {{else if eq .State "insufficient_data"}}
-    <div class="notice"><p>{{$L.T "estimate.insufficient"}}</p></div>
+    <div class="notice neutral">{{template "ico" "info"}}<p>{{$L.T "estimate.insufficient"}}</p></div>
     {{if .View.Evidence.Items}}
       <p>{{$L.T "estimate.online_exist"}}</p>
       {{template "evidence" (dict "L" $L "Evidence" .View.Evidence)}}
     {{end}}
   {{else if eq .State "needs_location"}}
-    <div class="notice info"><p>{{$L.T "estimate.needs_location"}}</p></div>
+    <div class="notice info">{{template "ico" "pin"}}<p>{{$L.T "estimate.needs_location"}}</p></div>
   {{else}}
-    {{if eq .State "failed"}}<p class="error-text">{{$L.T "estimate.failed"}}</p>{{end}}
-    {{if eq .State "suggested"}}<p>{{$L.T "estimate.suggested"}}</p>{{else}}<p>{{$L.T "estimate.intro"}}</p>{{end}}
-    <form method="post" action="/estimate" hx-post="/estimate" hx-target="#estimate" hx-swap="outerHTML" class="actions">
-      <input type="hidden" name="product" value="{{.ProductID}}">
-      {{range $k, $v := .PlaceFields}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}
-      <input type="hidden" name="back" value="{{.Back}}">
-      <button class="btn" type="submit">{{$L.T "estimate.request"}}</button>
-      <span class="htmx-indicator spinner" aria-hidden="true"></span>
-    </form>
-    <p class="small muted">{{$L.T "estimate.disclaimer"}}</p>
+    {{if eq .State "failed"}}<p class="error-text">{{template "ico" "alert"}}{{$L.T "estimate.failed"}}</p>{{end}}
+    <div class="est-ask">
+      {{if eq .State "suggested"}}<p>{{$L.T "estimate.suggested"}}</p>{{else}}<p>{{$L.T "estimate.intro"}}</p>{{end}}
+      <form method="post" action="/estimate" hx-post="/estimate" hx-target="#estimate" hx-swap="outerHTML" class="actions">
+        <input type="hidden" name="product" value="{{.ProductID}}">
+        {{range $k, $v := .PlaceFields}}<input type="hidden" name="{{$k}}" value="{{$v}}">{{end}}
+        <input type="hidden" name="back" value="{{.Back}}">
+        <button class="btn accent" type="submit">{{template "ico" "range"}}<span>{{$L.T "estimate.request"}}</span></button>
+        <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      </form>
+    </div>
+    <p class="fineprint">{{$L.T "estimate.disclaimer"}}</p>
   {{end}}
 </section>
+{{if and $.Partial (boardOn .Back)}}{{template "board_estimate" (dict "L" $L "Data" . "OOB" true)}}{{end}}
+{{if $.Partial}}{{if eq .State "ready"}}<div id="sr-status" hx-swap-oob="innerHTML">{{$L.T "estimate.title"}}: {{$L.Money .View.Low}} – {{$L.Money .View.High}}</div>{{end}}{{end}}
 {{end}}
 {{end}}
 
 {{define "evidence"}}
 {{$L := .L}}
-<details>
+<details class="evidence">
   <summary>{{$L.Count "evidence.title" (len .Evidence.Items)}}</summary>
   <div class="table-scroll">
   <table class="cards">
@@ -60,6 +72,6 @@
     </tbody>
   </table>
   </div>
-  {{if ne .Evidence.Ratio.Scope ""}}<p class="small muted">{{$L.T (printf "evidence.ratio.%s" .Evidence.Ratio.Scope)}}</p>{{end}}
+  {{if ne .Evidence.Ratio.Scope ""}}<p class="fineprint">{{$L.T (printf "evidence.ratio.%s" .Evidence.Ratio.Scope)}}</p>{{end}}
 </details>
 {{end}}

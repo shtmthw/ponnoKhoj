@@ -1,55 +1,79 @@
 {{define "content"}}
 <div class="wrap">
 {{$L := .L}}{{$d := .Data}}
-<h1>{{$d.Shop.Name}} {{if $d.Shop.IsDemo}}<span class="badge demo">{{$L.T "badge.demo"}}</span>{{end}}</h1>
-<div class="card stack">
-  {{if $d.Shop.Description}}<div><h2 class="small muted">{{$L.T "shop.about"}}</h2><div class="description">{{$d.Shop.Description}}</div></div>{{end}}
-  <p>{{$d.Shop.Address}}<br><span class="muted">{{$L.Name $d.Shop.AreaEn $d.Shop.AreaBn}}{{if $d.Shop.ParentAreaEn}}, {{$L.Name $d.Shop.ParentAreaEn $d.Shop.ParentAreaBn}}{{end}}</span></p>
-  {{if $d.Shop.Phone}}<p>{{$L.T "shop.phone"}}: <a href="tel:{{$d.Shop.Phone}}">{{$d.Shop.Phone}}</a></p>{{end}}
-  {{if $d.Shop.OpeningHours}}<p>{{$L.T "shop.hours"}}: {{$d.Shop.OpeningHours}}</p>{{end}}
-  <p><a class="btn" href="{{$d.DirectionsURL}}" rel="noopener noreferrer" target="_blank">{{$L.T "local.directions"}}</a></p>
-  <div class="map" data-map data-lat="{{$d.Shop.Lat}}" data-lng="{{$d.Shop.Lng}}" data-zoom="16" data-markers="{{$d.Markers}}" role="application" aria-label="{{$L.T "shop.map_label"}}"></div>
+<header class="shop-head">
+  <h1><span>{{$d.Shop.Name}}</span>{{if $d.Shop.IsDemo}}<span class="badge demo">{{$L.T "badge.demo"}}</span>{{end}}</h1>
+  <p class="shop-addr">{{template "ico" "pin"}} {{$d.Shop.Address}} · <strong>{{$L.Name $d.Shop.AreaEn $d.Shop.AreaBn}}{{if $d.Shop.ParentAreaEn}}, {{$L.Name $d.Shop.ParentAreaEn $d.Shop.ParentAreaBn}}{{end}}</strong></p>
+  {{if or $d.Shop.Phone $d.Shop.OpeningHours}}
+  <ul class="shop-facts">
+    {{if $d.Shop.OpeningHours}}<li>{{template "ico" "clock"}}<span><span class="sr-only">{{$L.T "shop.hours"}}: </span>{{$d.Shop.OpeningHours}}</span></li>{{end}}
+    {{if $d.Shop.Phone}}<li>{{template "ico" "phone"}}<span><span class="sr-only">{{$L.T "shop.phone"}}: </span>{{$d.Shop.Phone}}</span></li>{{end}}
+  </ul>
+  {{end}}
+  <div class="actions">
+    <a class="btn" href="{{$d.DirectionsURL}}" rel="noopener noreferrer" target="_blank">{{template "ico" "route"}}<span>{{$L.T "local.directions"}}</span></a>
+    {{if $d.Shop.Phone}}<a class="btn secondary" href="tel:{{$d.Shop.Phone}}">{{template "ico" "phone"}}<span>{{$L.T "shop.call"}}</span></a>{{end}}
+  </div>
+</header>
+
+<div class="shop-grid">
+  <section class="panel" aria-labelledby="prices-h">
+    <div class="panel-head">
+      <h2 id="prices-h"><span class="h-ico src-local">{{template "ico" "store"}}</span>{{$L.T "shop.prices"}}</h2>
+      {{if $d.Listings}}<span class="panel-count">{{$L.Count "shop.count" (len $d.Listings)}}</span>{{end}}
+    </div>
+    {{if $d.Listings}}
+    <div class="table-scroll"><table class="cards">
+      <thead><tr><th scope="col">{{$L.T "table.product"}}</th><th scope="col" class="num">{{$L.T "table.price"}}</th><th scope="col">{{$L.T "table.updated"}}</th><th scope="col"><span class="sr-only">{{$L.T "table.actions"}}</span></th></tr></thead>
+      <tbody>
+      {{range $d.Listings}}
+        <tr>
+          <td class="lead"><a href="/search?product={{.ProductID}}&amp;mode=all&amp;where=point&amp;lat={{$d.Shop.Lat}}&amp;lng={{$d.Shop.Lng}}">{{$L.Name .NameEn .NameBn}}</a>
+            {{if not .InStock}}<span class="badge out">{{$L.T "badge.out_of_stock"}}</span>{{end}}
+            {{if .UnderReview}}<span class="badge review">{{$L.T "badge.under_review"}}</span>{{end}}</td>
+          <td class="num end"><strong class="price">{{$L.Money .Price}}</strong></td>
+          <td class="grow" data-label="{{$L.T "table.updated"}}"><span class="fresh {{.Freshness}}">{{$L.T (printf "freshness.%s" .Freshness)}}</span> <span class="muted small">{{$L.Ago .UpdatedAt}}</span></td>
+          <td class="trail">
+            <details class="report-mini"><summary class="small">{{template "ico" "flag"}}<span>{{$L.T "report.short"}}</span></summary>
+              {{template "reportform" (dict "L" $L "Target" "listing" "ID" .ID "ShopID" $d.Shop.ID)}}
+            </details>
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+    {{else}}<div class="empty">{{template "ico" "box"}}<p>{{$L.T "shop.no_prices"}}</p></div>{{end}}
+  </section>
+
+  <div class="map-rail">
+    <div class="map" data-map data-lat="{{$d.Shop.Lat}}" data-lng="{{$d.Shop.Lng}}" data-zoom="16" data-markers="{{$d.Markers}}" role="application" aria-label="{{$L.T "shop.map_label"}}"></div>
+  </div>
+
+  {{if $d.Shop.Description}}
+  <section class="panel shop-about" aria-labelledby="about-h">
+    <h2 id="about-h">{{$L.T "shop.about"}}</h2>
+    <div class="description">{{$d.Shop.Description}}</div>
+  </section>
+  {{end}}
+
+  <details class="report-box">
+    <summary>{{template "ico" "flag"}}<span>{{$L.T "report.shop"}}</span></summary>
+    {{template "reportform" (dict "L" $L "Target" "shop" "ID" $d.Shop.ID "ShopID" $d.Shop.ID)}}
+  </details>
 </div>
-<section class="card" aria-labelledby="prices-h">
-  <h2 id="prices-h">{{$L.T "shop.prices"}}</h2>
-  {{if $d.Listings}}
-  <div class="table-scroll"><table class="cards">
-    <thead><tr><th scope="col">{{$L.T "table.product"}}</th><th scope="col" class="num">{{$L.T "table.price"}}</th><th scope="col">{{$L.T "table.updated"}}</th><th scope="col"><span class="sr-only">{{$L.T "table.actions"}}</span></th></tr></thead>
-    <tbody>
-    {{range $d.Listings}}
-      <tr>
-        <td class="lead"><a href="/search?product={{.ProductID}}&amp;mode=all">{{$L.Name .NameEn .NameBn}}</a>
-          {{if not .InStock}}<span class="badge out">{{$L.T "badge.out_of_stock"}}</span>{{end}}
-          {{if .UnderReview}}<span class="badge review">{{$L.T "badge.under_review"}}</span>{{end}}</td>
-        <td class="num end"><strong>{{$L.Money .Price}}</strong></td>
-        <td class="grow" data-label="{{$L.T "table.updated"}}">{{$L.Ago .UpdatedAt}} <span class="badge {{.Freshness}}">{{$L.T (printf "freshness.%s" .Freshness)}}</span></td>
-        <td class="trail">
-          <details><summary class="small">{{$L.T "report.listing"}}</summary>
-            {{template "reportform" (dict "L" $L "Target" "listing" "ID" .ID "ShopID" $d.Shop.ID)}}
-          </details>
-        </td>
-      </tr>
-    {{end}}
-    </tbody>
-  </table></div>
-  {{else}}<p>{{$L.T "shop.no_prices"}}</p>{{end}}
-</section>
-<section class="card" aria-labelledby="report-h">
-  <h2 id="report-h">{{$L.T "report.shop"}}</h2>
-  {{template "reportform" (dict "L" $L "Target" "shop" "ID" $d.Shop.ID "ShopID" $d.Shop.ID)}}
-</section>
 </div>
 {{end}}
 
 {{define "reportform"}}
 {{$L := .L}}
-<form class="stack" method="post" action="/report">
+<form class="stack report-form" method="post" action="/report">
   <input type="hidden" name="target" value="{{.Target}}">
   <input type="hidden" name="id" value="{{.ID}}">
   <input type="hidden" name="shop" value="{{.ShopID}}">
   <div>
     <label for="reason-{{.Target}}-{{.ID}}">{{$L.T "report.reason"}}</label>
     <select id="reason-{{.Target}}-{{.ID}}" name="reason" required>
+      <option value="">{{$L.T "shopform.area_choose"}}</option>
       <option value="wrong_price">{{$L.T "report.reason.wrong_price"}}</option>
       <option value="closed">{{$L.T "report.reason.closed"}}</option>
       <option value="fake">{{$L.T "report.reason.fake"}}</option>

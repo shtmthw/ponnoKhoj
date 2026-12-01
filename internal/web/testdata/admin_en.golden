@@ -2,33 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0b6e4f">
+<meta name="theme-color" content="#0b6e4f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Compare prices of a product online, at shops near you, and get an evidence-based estimate when no nearby shop lists it.">
-<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}'>
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"attributesToSettle":["class","width","height"]}'>
 <title>Admin review · ponnoKhoj</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.cb9e212438ef.svg">
-<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.HASH.css">
+<link rel="preload" href="/static/fonts/anek-bangla-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.HASH.css">
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
-<script src="/static/vendor/leaflet/leaflet.HASH.js" defer></script>
 <script src="/static/app.HASH.js" defer></script>
 </head>
-<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors">
+<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css">
 <a class="skip" href="#main">Skip to content</a>
-<header class="site-header">
-  <div class="wrap">
-    <a class="logo" href="/" aria-label="ponnoKhoj"><span class="logo-mark" aria-hidden="true">৳</span>ponnoKhoj</a>
+<header class="site-header has-user">
+  <div class="wrap header-row">
+    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">৳</span><span class="logo-word">ponnoKhoj</span></a>
     <nav class="site-nav" aria-label="Main">
-      <a href="/">Search</a>
+      <a class="nav-search" href="/" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg><span>Search</span></a>
       
-        <a href="/vendor">My shops</a>
-        <a href="/admin">Admin</a>
-        <form class="inline" method="post" action="/vendor/logout"><button class="linklike" type="submit">Log out</button></form>
+        <a href="/vendor"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg><span>My shops</span></a>
+        <a href="/admin"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>Admin</span></a>
+        <form class="inline" method="post" action="/vendor/logout"><button class="linklike" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg><span>Log out</span></button></form>
       
     </nav>
-    <a class="lang" href="/lang?set=bn&amp;next=%2fsearch%3fq%3drice" hreflang="bn" lang="bn">বাংলা</a>
+    <a class="lang" href="/lang?set=bn&amp;next=%2fsearch%3fq%3drice" hreflang="bn" lang="bn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h9"/><path d="M8.5 3v2c0 4-2 7-5 8.5"/><path d="M6 9c1 2 3 3.5 5.5 4"/><path d="m12 21 4-9 4 9"/><path d="M13.5 18h5"/></svg><span>বাংলা</span></a>
   </div>
 </header>
 <main id="main">
@@ -37,12 +37,12 @@
 <div class="wrap">
 
 <div class="page-head"><h1>Admin review</h1></div>
-<div class="stat-row">
-  <div class="stat"><b>1</b><span>Shops waiting for verification</span></div>
-  <div class="stat"><b>1</b><span>Open reports</span></div>
-  <div class="stat"><b>1</b><span>Proposed products</span></div>
-  <div class="stat"><b>1</b><span>Unusual prices</span></div>
-</div>
+<nav class="stat-row" aria-label="Review queues">
+  <a class="stat has-items" href="#pending-h"><b>1</b><span>Shops waiting for verification</span></a>
+  <a class="stat has-items" href="#reports-h"><b>1</b><span>Open reports</span></a>
+  <a class="stat has-items" href="#proposals-h"><b>1</b><span>Proposed products</span></a>
+  <a class="stat has-items" href="#anomalies-h"><b>1</b><span>Unusual prices</span></a>
+</nav>
 
 <section class="card" aria-labelledby="pending-h">
   <h2 id="pending-h">Shops waiting for verification (1)</h2>
@@ -59,7 +59,7 @@
         <td class="full" data-label="Submitted by"><br><span class="small muted">rahim@example.com</span></td>
         <td class="actions full">
           <form method="post" action="/admin/shops/3/status"><input type="hidden" name="status" value="verified"><button class="btn small" type="submit">Verify</button></form>
-          <form method="post" action="/admin/shops/3/status"><input type="hidden" name="status" value="suspended"><button class="btn danger small" type="submit">Suspend</button></form>
+          <details class="confirm"><summary class="small">Suspend</summary><form method="post" action="/admin/shops/3/status"><input type="hidden" name="status" value="suspended"><button class="btn danger solid small" type="submit">Yes, suspend</button></form></details>
         </td>
       </tr>
     
@@ -125,7 +125,7 @@
         <td class="num">৳120</td>
         <td class="actions">
           <form method="post" action="/admin/listings/12/anomaly"><input type="hidden" name="hide" value="0"><button class="btn small" type="submit">Price is right</button></form>
-          <form method="post" action="/admin/listings/12/anomaly"><input type="hidden" name="hide" value="1"><button class="btn danger small" type="submit">Hide listing</button></form>
+          <details class="confirm"><summary class="small">Hide listing</summary><form method="post" action="/admin/listings/12/anomaly"><input type="hidden" name="hide" value="1"><button class="btn danger solid small" type="submit">Yes, hide it</button></form></details>
         </td>
       </tr>
     
@@ -162,13 +162,5 @@
 </div>
 
 </main>
-<footer class="site-footer">
-  <div class="wrap">
-    <p>ponnoKhoj is a human &#43; AI agents project, built by Matthew (anon14none) together with AI coding agents.</p>
-    <p>Online prices are read from the shops&#39; public product pages, following their robots.txt, and link back to the shop. Always confirm the price with the shop before buying.</p>
-    <p>Map data: © OpenStreetMap contributors</p>
-    <p>Demo mode: shops, prices and online offers marked “Demo” are fictional.</p>
-  </div>
-</footer>
 </body>
 </html>

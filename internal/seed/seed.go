@@ -125,6 +125,7 @@ var baseCategories = []category{
 	{"home-care", "", "Home & Cleaning", "ঘর ও পরিচ্ছন্নতা"},
 	{"electronics", "", "Electronics & Appliances", "ইলেকট্রনিক্স ও অ্যাপ্লায়েন্স"},
 	{"networking", "electronics", "Networking", "নেটওয়ার্কিং"},
+	{"laptops", "electronics", "Laptops", "ল্যাপটপ"},
 	{"computer-accessories", "electronics", "Computer Accessories", "কম্পিউটার এক্সেসরিজ"},
 	{"storage-memory", "electronics", "Storage & Memory", "স্টোরেজ ও মেমোরি"},
 	{"audio", "electronics", "Audio", "অডিও"},

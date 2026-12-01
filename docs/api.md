@@ -74,10 +74,11 @@ Response (abridged):
 - Local listings are sorted by price, then by id. `freshness` is `fresh`, `stale` (shown with a warning) or omitted when hidden (too old).
 - `online.covered=false` means no enabled source carries this product. `refreshing=true` means a background refresh was queued and the offers shown are cached (stale-while-revalidate).
 - `upazila`/`district` results have no `distance_m`.
+- `products` are the catalog matches, best first; prices are for `selected_product` (the first one, or `product_id`). Matching folds synonyms in English, Banglish and Bangla ("pen drive", "flash drive", "পেনড্রাইভ"; "chal", "চাল", "rice") and knows what kind of product each item is. When the catalog has nothing of the kind asked for, `selected_product` is `null` and the products listed carry `"related": true`: they share a word with the query but are another kind of product ("laptop" finding laptop RAM). They are suggestions, never an answer.
 
 ## `GET /api/v1/products?q=…`
 
-Up to 20 product candidates for a query (same matching as search): `{"products": [Product…]}`.
+Up to 20 product candidates for a query (same matching as search, including `related` suggestions): `{"products": [Product…]}`.
 
 ## `GET /api/v1/districts`
 

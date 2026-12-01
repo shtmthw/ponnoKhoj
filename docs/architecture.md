@@ -23,7 +23,7 @@
 |---|---|
 | `config` | Environment configuration, validation, the README config table |
 | `domain` | Money (int64 poisha), quantities and units, modes, freshness, confidence |
-| `search` | Query parsing and normalization (Bangla ↔ Latin transliteration, digits, sizes); fuzzed |
+| `search` | Query parsing and normalization (Bangla ↔ Latin transliteration, digits, sizes), the synonym vocabulary and kind-aware ranking ([ADR 0017](adr/0017-search-vocabulary-and-kinds.md)); fuzzed |
 | `geo` | Points, radius clamping, directions URLs, privacy rounding |
 | `store` + `store/db` | pgx pool, transactions, sqlc-generated queries |
 | `migrations` | goose SQL migrations (embedded) and River's migrations, under an advisory lock |

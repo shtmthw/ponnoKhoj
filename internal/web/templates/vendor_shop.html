@@ -1,89 +1,125 @@
 {{define "content"}}
 <div class="wrap">
 {{$L := .L}}{{$d := .Data}}
-<p class="back-link"><a href="/vendor">{{$L.T "vendor.back"}}</a></p>
+<p class="back-link"><a href="/vendor">{{template "ico" "back"}}<span>{{$L.T "vendor.back"}}</span></a></p>
 <div class="page-head">
   <div>
     <h1>{{$d.Shop.Name}}</h1>
     <p><span class="badge {{$d.Shop.Status}}">{{$L.T (printf "status.%s" $d.Shop.Status)}}</span>
-      {{if eq $d.Shop.Status "pending"}}<span class="muted">{{$L.T "vendor.pending_note"}}</span>{{end}}</p>
+      {{if eq $d.Shop.Status "pending"}}<span class="muted small">{{$L.T "vendor.pending_note"}}</span>{{end}}</p>
   </div>
   <div class="actions page-actions">
-    <a class="btn secondary" href="/vendor/shops/{{$d.Shop.ID}}/edit">{{$L.T "vendor.edit_shop"}}</a>
-    <a class="btn secondary" href="/shops/{{$d.Shop.ID}}">{{$L.T "vendor.public_page"}}</a>
+    <a class="btn secondary" href="/vendor/shops/{{$d.Shop.ID}}/edit">{{template "ico" "edit"}}<span>{{$L.T "vendor.edit_shop"}}</span></a>
+    <a class="btn ghost" href="/shops/{{$d.Shop.ID}}">{{template "ico" "eye"}}<span>{{$L.T "vendor.public_page"}}</span></a>
   </div>
 </div>
 
 {{if $d.Bulk}}
-<section class="card" aria-labelledby="bulk-result-h">
+<section class="panel" aria-labelledby="bulk-result-h">
   <h2 id="bulk-result-h">{{$L.T "bulk.result"}}</h2>
-  {{if $d.Bulk.Fatal}}<p class="error-text" role="alert">{{$d.Bulk.Fatal}}</p>{{else}}
+  {{if $d.Bulk.Fatal}}<p class="error-text" role="alert">{{template "ico" "alert"}}<span>{{$d.Bulk.Fatal}}</span></p>{{else}}
   <p>{{$L.T "bulk.applied" ($L.Num $d.Bulk.Applied)}}{{if $d.Bulk.Flagged}} {{$L.T "bulk.flagged" ($L.Num $d.Bulk.Flagged)}}{{end}}</p>{{end}}
   {{if $d.Bulk.Errors}}
-  <table>
+  <div class="table-scroll"><table>
     <thead><tr><th scope="col">{{$L.T "bulk.line"}}</th><th scope="col">{{$L.T "bulk.problem"}}</th><th scope="col">{{$L.T "bulk.value"}}</th></tr></thead>
     <tbody>{{range $d.Bulk.Errors}}<tr><td>{{$L.Num .Line}}</td><td>{{$L.T (printf "bulk.error.%s" .Code)}}</td><td>{{.Detail}}</td></tr>{{end}}</tbody>
-  </table>
+  </table></div>
   {{end}}
 </section>
 {{end}}
 
-<section class="card stack" aria-labelledby="add-h">
+{{if gt $d.Outdated 0}}
+<section class="confirm-band" aria-labelledby="confirm-h">
+  <div>
+    <h2 id="confirm-h">{{$L.T "vendor.confirm_title"}}</h2>
+    <p>{{$L.Count "vendor.confirm_body" $d.Outdated}}</p>
+  </div>
+  <form method="post" action="/vendor/shops/{{$d.Shop.ID}}/confirm">
+    <button class="btn" type="submit">{{template "ico" "check"}}<span>{{$L.T "vendor.confirm_all"}}</span></button>
+  </form>
+</section>
+{{end}}
+
+<section class="panel" aria-labelledby="listings-h">
+  <div class="panel-head">
+    <h2 id="listings-h"><span class="h-ico src-local">{{template "ico" "store"}}</span>{{$L.T "listing.yours"}}</h2>
+    {{if $d.Listings}}<span class="panel-count">{{$L.Count "shop.count" (len $d.Listings)}}</span>{{end}}
+  </div>
+  {{if $d.Listings}}
+  <div class="table-scroll"><table class="cards listings">
+    <thead><tr><th scope="col">{{$L.T "table.product"}}</th><th scope="col">{{$L.T "table.price"}}</th><th scope="col">{{$L.T "table.updated"}}</th><th scope="col"><span class="sr-only">{{$L.T "table.actions"}}</span></th></tr></thead>
+    <tbody>
+    {{range $d.Listings}}{{template "listing_row" (dict "L" $L "ShopID" $d.Shop.ID "Listing" .)}}{{end}}
+    </tbody>
+  </table></div>
+  {{else}}<div class="empty">{{template "ico" "box"}}<p>{{$L.T "listing.none"}}</p></div>{{end}}
+</section>
+
+<section class="panel stack" aria-labelledby="add-h">
   <h2 id="add-h">{{$L.T "listing.add"}}</h2>
   <form method="get" action="/vendor/shops/{{$d.Shop.ID}}" class="stack">
     <label for="pq">{{$L.T "listing.find_product"}}</label>
-    <div class="query-row">
+    <div class="qbox">
+      {{template "ico" "search"}}
       <input id="pq" type="search" name="pq" value="{{$d.ProductQuery}}" maxlength="200" autocomplete="off" enterkeyhint="search"
-        hx-get="/vendor/shops/{{$d.Shop.ID}}/products" hx-trigger="input changed delay:300ms, search" hx-target="#product-options">
+        hx-get="/vendor/shops/{{$d.Shop.ID}}/products" hx-trigger="input changed delay:300ms, search" hx-target="#product-options" hx-select="#product-options > *">
       <button class="btn secondary" type="submit">{{$L.T "search.submit"}}</button>
     </div>
   </form>
   {{template "product_options" .}}
-  <p class="small">{{$L.T "listing.missing"}} <a href="/vendor/products/new?shop={{$d.Shop.ID}}">{{$L.T "vendor.propose_product"}}</a></p>
+  <p class="small muted">{{$L.T "listing.missing"}} <a href="/vendor/products/new?shop={{$d.Shop.ID}}">{{$L.T "vendor.propose_product"}}</a></p>
 </section>
 
-<section class="card" aria-labelledby="listings-h">
-  <h2 id="listings-h">{{$L.T "listing.yours"}}</h2>
-  {{if $d.Listings}}
-  <div class="table-scroll"><table class="cards">
-    <thead><tr><th scope="col">{{$L.T "table.product"}}</th><th scope="col">{{$L.T "table.price"}}</th><th scope="col">{{$L.T "table.updated"}}</th><th scope="col"><span class="sr-only">{{$L.T "table.actions"}}</span></th></tr></thead>
-    <tbody>
-    {{range $d.Listings}}
-      <tr>
-        <td class="lead full">{{$L.Name .NameEn .NameBn}} <span class="small muted">#{{.ProductID}}</span>
-          {{if eq .ProductStatus "proposed"}}<span class="badge pending">{{$L.T "status.proposed"}}</span>{{end}}
-          {{if .UnderReview}}<span class="badge review">{{$L.T "badge.under_review"}}</span>{{end}}
-          {{if .AutoHidden}}<span class="badge hidden">{{$L.T "status.auto_hidden"}}</span>{{end}}</td>
-        <td class="full">
-          <form class="actions" method="post" action="/vendor/shops/{{$d.Shop.ID}}/listings">
-            <input type="hidden" name="product" value="{{.ProductID}}">
-            <label class="sr-only" for="price-{{.ID}}">{{$L.T "table.price"}}</label>
-            <input id="price-{{.ID}}" type="text" inputmode="decimal" name="price" value="{{.Price.Decimal}}" required class="narrow">
-            <label class="small"><input type="checkbox" name="in_stock" value="1"{{if .InStock}} checked{{end}}> {{$L.T "listing.in_stock"}}</label>
-            <button class="btn small secondary" type="submit">{{$L.T "form.save"}}</button>
-          </form>
-        </td>
-        <td class="grow" data-label="{{$L.T "table.updated"}}">{{$L.Ago .UpdatedAt}} <span class="badge {{.Freshness}}">{{$L.T (printf "freshness.%s" .Freshness)}}</span></td>
-        <td class="trail"><form method="post" action="/vendor/listings/{{.ID}}/delete"><input type="hidden" name="shop" value="{{$d.Shop.ID}}"><button class="btn danger small" type="submit">{{$L.T "form.delete"}}</button></form></td>
-      </tr>
-    {{end}}
-    </tbody>
-  </table></div>
-  {{else}}<p>{{$L.T "listing.none"}}</p>{{end}}
-</section>
-
-<section class="card stack" aria-labelledby="bulk-h">
-  <h2 id="bulk-h">{{$L.T "bulk.title"}}</h2>
+<section class="panel stack" aria-labelledby="bulk-h">
+  <h2 id="bulk-h">{{template "ico" "upload"}} {{$L.T "bulk.title"}}</h2>
   <p>{{$L.T "bulk.help" ($L.Num $d.CSVMaxRows)}}</p>
+  <p><a class="btn ghost small" href="/vendor/catalog.csv">{{template "ico" "download"}}<span>{{$L.T "vendor.download_catalog"}}</span></a></p>
   <pre class="small">product_id,price,in_stock
 1,405,yes
 9,178.50,no</pre>
   <form method="post" action="/vendor/shops/{{$d.Shop.ID}}/bulk" enctype="multipart/form-data" class="stack">
     <div><label for="csv">{{$L.T "bulk.file"}}</label><input id="csv" type="file" name="csv" accept=".csv,text/csv" required></div>
-    <div><button class="btn" type="submit">{{$L.T "bulk.upload"}}</button></div>
+    <div><button class="btn" type="submit">{{template "ico" "upload"}}<span>{{$L.T "bulk.upload"}}</span></button></div>
   </form>
 </section>
 </div>
+{{end}}
+
+{{/* One row of the price table. With JavaScript it saves and deletes in
+   place (HTMX swaps the row); without, the forms post and redirect. */}}
+{{define "listing_row"}}
+{{$L := .L}}{{$shop := .ShopID}}{{with .Listing}}
+<tr id="listing-{{.ID}}">
+  <td class="lead full">{{$L.Name .NameEn .NameBn}} <span class="small muted">#{{.ProductID}}</span>
+    {{if eq .ProductStatus "proposed"}}<span class="badge pending">{{$L.T "status.proposed"}}</span>{{end}}
+    {{if .UnderReview}}<span class="badge review">{{$L.T "badge.under_review"}}</span>{{end}}
+    {{if .AutoHidden}}<span class="badge hidden">{{$L.T "status.auto_hidden"}}</span>{{end}}</td>
+  <td class="full">
+    <form class="actions listing-form" method="post" action="/vendor/shops/{{$shop}}/listings"
+      hx-post="/vendor/shops/{{$shop}}/listings" hx-target="closest tr" hx-swap="outerHTML">
+      <input type="hidden" name="product" value="{{.ProductID}}">
+      <input type="hidden" name="row" value="1">
+      <label class="sr-only" for="price-{{.ID}}">{{$L.T "table.price"}}</label>
+      <span class="money-input"><input id="price-{{.ID}}" type="text" inputmode="decimal" name="price" value="{{priceField .Price}}" required class="narrow"></span>
+      <label class="small"><input type="checkbox" name="in_stock" value="1"{{if .InStock}} checked{{end}}> {{$L.T "listing.in_stock"}}</label>
+      <button class="btn small secondary" type="submit">{{$L.T "form.save"}}</button>
+      <span class="htmx-indicator spinner" aria-hidden="true"></span>
+      {{if $.Note}}<span class="row-note {{$.NoteKind}}" role="status">{{if eq $.NoteKind "ok"}}{{template "ico" "check"}}{{else}}{{template "ico" "alert"}}{{end}}<span>{{$L.T $.Note}}</span></span>{{end}}
+    </form>
+  </td>
+  <td class="grow" data-label="{{$L.T "table.updated"}}"><span class="fresh {{.Freshness}}">{{$L.T (printf "freshness.%s" .Freshness)}}</span> <span class="muted small">{{$L.Ago .UpdatedAt}}</span></td>
+  <td class="trail">
+    <details class="confirm">
+      <summary class="small">{{$L.T "form.delete"}}</summary>
+      <form method="post" action="/vendor/listings/{{.ID}}/delete" hx-post="/vendor/listings/{{.ID}}/delete" hx-target="closest tr" hx-swap="outerHTML">
+        <input type="hidden" name="shop" value="{{$shop}}">
+        <span class="small muted">{{$L.T "form.delete_confirm"}}</span>
+        <button class="btn danger solid small" type="submit">{{$L.T "form.delete_yes"}}</button>
+      </form>
+    </details>
+  </td>
+</tr>
+{{end}}
 {{end}}
 
 {{define "product_options"}}
@@ -91,21 +127,21 @@
 <div id="product-options" aria-live="polite">
   {{if $d.ProductQuery}}
     {{if $d.Products}}
-    <ul class="results">
+    <ul class="pick-list">
     {{range $d.Products}}
       <li>
-        <div>{{$L.Name .NameEn .NameBn}} <span class="small muted">#{{.ID}}</span></div>
+        <div class="pick-name">{{$L.Name .NameEn .NameBn}} <span class="small muted">#{{.ID}}</span></div>
         <form class="actions" method="post" action="/vendor/shops/{{$d.Shop.ID}}/listings">
           <input type="hidden" name="product" value="{{.ID}}">
           <label class="sr-only" for="new-price-{{.ID}}">{{$L.T "table.price"}}</label>
-          <input id="new-price-{{.ID}}" type="text" inputmode="decimal" name="price" placeholder="{{$L.T "listing.price_placeholder"}}" required class="narrow">
+          <span class="money-input"><input id="new-price-{{.ID}}" type="text" inputmode="decimal" name="price" placeholder="{{$L.T "listing.price_placeholder"}}" required class="narrow"></span>
           <input type="hidden" name="in_stock" value="1">
           <button class="btn small" type="submit">{{$L.T "listing.set_price"}}</button>
         </form>
       </li>
     {{end}}
     </ul>
-    {{else}}<p>{{$L.T "listing.no_match"}}</p>{{end}}
+    {{else}}<p class="muted">{{$L.T "listing.no_match"}}</p>{{end}}
   {{end}}
 </div>
 {{end}}
