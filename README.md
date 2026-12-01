@@ -18,14 +18,16 @@ Online prices are often inflated, and most local shops don't sell online at all.
 | Mode | Where the price comes from |
 |---|---|
 | **Local shops** | Prices shop owners list themselves (no online store needed), with address, map and directions |
-| **Online** | Public product pages of online shops ([Star Tech](https://www.startech.com.bd), [Tech Land BD](https://www.techlandbd.com)), refreshed in the background: the panel updates itself when fresh prices arrive, no reload needed |
+| **Online** | Public product pages of six online shops: electronics and laptops from [Star Tech](https://www.startech.com.bd), [Tech Land BD](https://www.techlandbd.com), [PC House](https://www.pchouse.com.bd), [Computer Village](https://www.computervillage.com.bd) and [Skyland](https://www.skyland.com.bd), and branded groceries from [Agora Superstores](https://agorasuperstores.com). Prices refresh in the background, and the panel updates itself when fresh ones arrive (no reload needed) |
 | **AI estimate** | When nobody nearby lists a price: a price **range** built from real evidence (nearby, online and past prices) |
 
-Search by district, by upazila, or by an exact location with a radius. The site works in Bangla and English, and without
-JavaScript.
+Search by district, by upazila, or by an exact location with a radius. Type the way you'd say it, in English, Banglish or
+Bangla: "pen drive", "flash drive" and "পেনড্রাইভ" find the same thing, "32 gb" matches 32GB, and "laptop" finds laptops, not
+laptop RAM. The site works in Bangla and English, and without JavaScript.
 
 📱 **Built for phones first.** Results read as one clean list, the search form folds away once you've searched, and vendor
-and admin tables turn into compact rows on a small screen. Light and dark themes follow the phone's setting.
+and admin tables turn into compact rows on a small screen. Light and dark themes follow the phone's setting, and one typeface
+(Anek Bangla, served by the app itself) covers both Bangla and English.
 
 | Home | Local shops, cheapest first | AI estimate in Bangla, dark theme |
 |---|---|---|
@@ -47,12 +49,12 @@ its confidence, a plain-language explanation, the model used and every piece of 
 |---|---|
 | ![AI price estimate in Bangla](docs/screenshots/ai-estimate-bangla.png) | ![Local shop results](docs/screenshots/local-shops.png) |
 
-| Online prices from real shops | Shop page with map and price list |
+| Online prices from five real shops | Shop page with map and price list |
 |---|---|
 | ![Online price results](docs/screenshots/online-prices.png) | ![Shop page](docs/screenshots/shop.png) |
 
 **Every source at once, by exact location.** Drop a pin, pick a radius, and see nearby shops (with distances and a map), online
-prices and the AI estimate together.
+prices and the AI estimate together. When none of the online shops we read sells the product, the page says so.
 
 ![All sources around an exact location](docs/screenshots/all-sources-map.png)
 
@@ -60,7 +62,8 @@ prices and the AI estimate together.
 |---|---|
 | ![Vendor dashboard](docs/screenshots/vendor-dashboard.png) | ![Vendor price management](docs/screenshots/vendor-prices.png) |
 
-**Admin review:** shop verification, reports, proposed products, unusual prices and the health of each online source.
+**Admin review:** shop verification, reports, proposed products, unusual prices, and every online source with its compliance
+decision and health.
 
 ![Admin review page](docs/screenshots/admin.png)
 
@@ -73,7 +76,8 @@ make dev-up      # http://localhost:8080
 make dev-down
 ```
 
-**Local Kubernetes** with kind (the full stack):
+**Local Kubernetes** with kind (the full stack, with the real online shops and AI estimates; put an OpenRouter key in
+`deploy/k8s/overlays/dev/.env.dev` as `LLM_API_KEY`):
 
 ```sh
 make kind-up     # http://localhost:8088
@@ -84,19 +88,21 @@ make kind-down
 Demo logins are `admin@ponnokhoj.test` and `vendor@ponnokhoj.test`; their passwords are generated into `deploy/compose/.env`
 or `deploy/k8s/overlays/dev/.env.dev`. Demo shops are fictional and labelled "Demo".
 
-**Docker image:** `docker.io/matthew552/ponnokhoj`. It needs PostgreSQL with PostGIS and pg_trgm; run `migrate up` and `seed`
-once, then `serve` and `worker`. All settings are environment variables: see [`docs/configuration.md`](docs/configuration.md).
+**Docker image:** `docker.io/matthew552/ponnokhoj` for linux/amd64 and linux/arm64. Tags: `main` (the newest build of `main`) and
+`sha-<commit>` (pin this one). It needs PostgreSQL with PostGIS and pg_trgm; run `migrate up` and `seed` once (and `seed` again
+after an upgrade, to re-key search), then `serve` and `worker`. All settings are environment variables: see [`docs/configuration.md`](docs/configuration.md).
 
 ## Tech
 
 One Go binary (`serve`, `worker`, `migrate`, `seed`, …) on PostgreSQL 17 + PostGIS. Pages are server-rendered with
 `html/template` and HTMX; maps use Leaflet with OpenStreetMap. The only JavaScript is vendored HTMX and Leaflet plus one small
-map script (`internal/web/static/app.js`). No Node build step.
+map script (`internal/web/static/app.js`). Fonts are self-hosted (no font CDN). No Node build step.
 
 ## Docs
 
 - [Architecture](docs/architecture.md) · [JSON API](docs/api.md) · [Configuration](docs/configuration.md) · [Runbook](docs/runbook.md)
 - [Online sources and their terms](docs/sources.md) · [Area data](docs/data-sources.md) · [Decisions (ADRs)](docs/adr/)
+- [Product brief](PRODUCT.md) · [Design system](DESIGN.md)
 - Contributing: `make ci` runs every check locally. Security issues: [`SECURITY.md`](SECURITY.md)
 
 ## For shop owners
@@ -106,5 +112,6 @@ by one or by CSV upload. Your shop appears in search once an admin verifies it.
 
 ## License
 
-[MIT](LICENSE) © Matthew (anon14none). HTMX, Leaflet, the area dataset and OpenStreetMap data keep their own licenses.
+[MIT](LICENSE) © Matthew (anon14none). HTMX, Leaflet, the Anek Bangla font (OFL), the area dataset and OpenStreetMap data keep
+their own licenses.
 Map data © OpenStreetMap contributors (ODbL).
