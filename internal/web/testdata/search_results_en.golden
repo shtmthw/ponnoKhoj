@@ -9,7 +9,7 @@
 <meta name="description" content="Compare prices of a product online, at shops near you, and get an evidence-based estimate when no nearby shop lists it.">
 <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"attributesToSettle":["class","width","height"]}'>
 <title>Miniket Rice 5 kg · ponnoKhoj</title>
-<link rel="icon" type="image/svg+xml" href="/static/favicon.cb9e212438ef.svg">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.52bc3618c1a2.svg">
 <link rel="preload" href="/static/fonts/anek-bangla-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.HASH.css">
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
@@ -19,7 +19,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap header-row">
-    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">৳</span><span class="logo-word">ponnoKhoj</span></a>
+    <a class="logo" href="/"><svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="16"/><g><path d="M11 13.5c2.6-3.6 8.5-2.6 8.5 3.5V39"/><path d="M12 21.5h31"/><circle cx="30" cy="39" r="10.5"/><path class="logo-handle" d="m38 47 9.5 9.5"/></g></svg><span class="logo-word">ponno<span class="logo-khoj">Khoj</span></span></a>
     <nav class="site-nav" aria-label="Main">
       <a class="nav-search" href="/" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg><span>Search</span></a>
       

@@ -318,6 +318,8 @@
  "shopform.pin_hint": "Tap the map to drop a pin on your shop, and drag it to adjust. Shoppers use it to find you.",
  "site.description": "Compare prices of a product online, at shops near you, and get an evidence-based estimate when no nearby shop lists it.",
  "site.name": "ponnoKhoj",
+ "site.name_khoj": "Khoj",
+ "site.name_ponno": "ponno",
  "status.auto_hidden": "Hidden after reports",
  "status.pending": "Pending review",
  "status.proposed": "Awaiting approval",

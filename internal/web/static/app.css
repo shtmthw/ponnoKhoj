@@ -134,8 +134,13 @@ strong, b { font-weight: 650; }
 .header-row { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; min-height: var(--header-h); padding-top: .4rem; padding-bottom: .4rem; }
 .logo { display: inline-flex; align-items: center; gap: .5rem; color: var(--ink); text-decoration: none; font-weight: 750; font-size: 1.15rem; letter-spacing: -.02em; margin-right: auto; min-height: 2.75rem; }
 .logo:hover, .logo:focus-visible { color: var(--ink); }
-.logo-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 9px; background: var(--brand); color: #fff; font-size: 1.1rem; font-weight: 700; line-height: 1; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); }
+/* The Taka Lens: a ৳ whose bowl closes into a magnifying lens. */
+.logo-mark { display: block; flex: none; width: 2rem; height: 2rem; }
+.logo-mark rect { fill: var(--brand); }
+.logo-mark g { fill: none; stroke: var(--brand-ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.logo-mark .logo-handle { stroke-width: 6.5; }
 .logo-word { line-height: 1; }
+.logo-khoj { color: var(--brand); }
 .site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem; }
 .site-nav a, .site-nav .linklike, .site-header .lang { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: .3rem .7rem; border-radius: var(--r-sm); color: var(--ink); text-decoration: none; font-size: .95rem; font-weight: 550; white-space: nowrap; }
 .site-nav .ico, .site-header .lang .ico { color: var(--muted); }
@@ -303,9 +308,9 @@ legend { font-weight: 650; padding: 0; margin-bottom: .5rem; font-size: .95rem; 
 
 /* ---- home: the search is the page ---------------------------------------- */
 .hero { position: relative; overflow: hidden; margin: -1.25rem 0 0; padding: 1.75rem 0 2rem; color: var(--hero-ink); background: linear-gradient(165deg, var(--hero-from) 0%, var(--hero-to) 100%); isolation: isolate; }
-/* The ৳ mark at scale: the brand's one ornament. */
-.hero::after { content: "৳"; position: absolute; z-index: -1; right: -2.5rem; top: -4.5rem; font-size: 22rem; line-height: 1; font-weight: 700; color: #fff; opacity: .06; pointer-events: none; }
-@media (min-width: 48rem) { .hero { margin-top: -1.75rem; padding: 3.25rem 0 3.5rem; } .hero::after { font-size: 34rem; right: 2%; top: -6rem; } }
+/* The Taka Lens at scale: the brand's one ornament. */
+.hero::after { content: ""; position: absolute; z-index: -1; right: -2rem; top: -1.5rem; width: 14rem; height: 16.15rem; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='3 3 52 60' fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='6'%3E%3Cpath d='M6 9.5c3-4.2 10-3 10 4V36'/%3E%3Cpath d='M7.5 18.5h36'/%3E%3Ccircle cx='28' cy='36' r='12'/%3E%3Cpath d='M37.5 45.5 51 59' stroke-width='7.5'/%3E%3C/svg%3E") no-repeat center / contain; opacity: .06; pointer-events: none; }
+@media (min-width: 48rem) { .hero { margin-top: -1.75rem; padding: 3.25rem 0 3.5rem; } .hero::after { width: 21rem; height: 24.25rem; right: 4%; top: -.25rem; } }
 .hero-inner { position: relative; }
 .hero h1 { color: var(--hero-ink); font-size: clamp(2.1rem, 1.55rem + 2.6vw, 3.4rem); font-weight: 750; letter-spacing: -.025em; line-height: 1.05; margin-bottom: .65rem; max-width: 18ch; }
 :lang(bn) .hero h1 { line-height: 1.25; letter-spacing: 0; }

@@ -19,7 +19,7 @@
 <a class="skip" href="#main">{{.L.T "nav.skip"}}</a>
 <header class="site-header{{if .User}} has-user{{end}}">
   <div class="wrap header-row">
-    <a class="logo" href="/"><span class="logo-mark" aria-hidden="true">৳</span><span class="logo-word">{{.L.T "site.name"}}</span></a>
+    <a class="logo" href="/">{{template "logo-mark"}}<span class="logo-word">{{.L.T "site.name_ponno"}}<span class="logo-khoj">{{.L.T "site.name_khoj"}}</span></span></a>
     <nav class="site-nav" aria-label="{{.L.T "nav.label"}}">
       <a class="nav-search" href="/"{{if or (eq .Path "/") (hasPrefix .Path "/search")}} aria-current="page"{{end}}>{{template "ico" "search"}}<span>{{.L.T "nav.search"}}</span></a>
       {{if .User}}
@@ -39,6 +39,11 @@
 </main>
 </body>
 </html>{{end}}
+
+{{/* The Taka Lens: a ৳ drawn in strokes whose bowl closes into a magnifying
+   lens, so "price" and "search" are one glyph. Colours come from the brand
+   tokens in app.css; favicon.svg is a heavier cut of the same drawing. */}}
+{{define "logo-mark"}}<svg class="logo-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="16"/><g><path d="M11 13.5c2.6-3.6 8.5-2.6 8.5 3.5V39"/><path d="M12 21.5h31"/><circle cx="30" cy="39" r="10.5"/><path class="logo-handle" d="m38 47 9.5 9.5"/></g></svg>{{end}}
 
 {{/* One drawn icon set: 24-unit grid, round 1.75 strokes, currentColor.
    Always decorative; the text beside it carries the meaning. */}}

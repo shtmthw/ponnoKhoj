@@ -60,7 +60,7 @@ piece of evidence it relied on. No evidence, no guess: insufficient data returns
 
 ## Brand Commitments
 
-- Name: **ponnoKhoj (পণ্যখোঁজ)**. The ৳ sign is the logo mark.
+- Name: **ponnoKhoj (পণ্যখোঁজ)**. The logo mark is the Taka Lens: a ৳ whose bowl closes into a magnifying lens (price + search), with a two-tone wordmark (ponno + green Khoj).
 - Credited as a human + AI agents project: Matthew (anon14none) sets direction and reviews; AI agents help build it.
 - Voice, as established in the copy: plain, direct and honest about limits ("No evidence, no guess.", "Shoppers don't need an
   account.", "AI estimates are ranges, not quotes").

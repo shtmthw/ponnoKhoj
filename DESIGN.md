@@ -192,7 +192,7 @@ ponnoKhoj is a price board, not a catalogue. Every screen leads with the number 
 
 Density is phone-first and list-like. Results are hairline-divided rows with the price column on the right where the eye can run down it, not a stack of equal-weight cards. One family, Anek Bangla, carries both scripts and the ৳ sign, so a Bangla page and an English page are the same object. Depth is flat: borders do the structural work, and only the home search card and the sticky map rail lift off the page.
 
-The ornament budget is one item: the ৳ mark at scale, ghosted behind the deep-green home field and repeated as the logo tile. Motion has one authored moment, fresh prices landing; everything else is a 150 to 250 ms state change.
+The ornament budget is one item: the Taka Lens mark (a ৳ whose bowl closes into a magnifying lens) at scale, ghosted behind the deep-green home field and repeated as the logo tile. Motion has one authored moment, fresh prices landing; everything else is a 150 to 250 ms state change.
 
 **Key Characteristics:**
 - Price first: heavy (750) tabular figures, right-aligned, with the ৳ in the same face.
@@ -327,6 +327,12 @@ Confident and plain: solid colour, no gradient, a 1px press-down on active.
 - **Focus:** border turns paddy with a 3px paddy halo at 25%.
 - **Price inputs:** a muted ৳ sits inside the field's left edge.
 - **Error:** bad-ink text with an alert icon beneath the field.
+
+### Logo
+- **Mark (the Taka Lens):** a ৳ drawn in round strokes whose bowl closes into a magnifying lens with a short handle at 45°, so *ponno* (the price) and *khoj* (the search) are one glyph. It sits on a 16-unit-radius tile on a 64 grid: tile in paddy (brand), strokes in brand-ink (white in light mode, near-black on the mint tile in dark mode), 5-unit strokes and a 6.5-unit handle. Drawn inline in `layout.html` so it follows the theme.
+- **Favicon:** the same drawing, flat paddy and white, with heavier strokes (6.5, handle 8) so the lens stays open at 16px.
+- **Wordmark:** Anek Bangla 750, two-tone: "ponno" in ink and "Khoj" in paddy (পণ্য and খোঁজ in Bangla), split at the word boundary so the Bangla conjuncts are never broken.
+- **At scale:** the bare glyph in white at 6% is the home hero's ghost ornament.
 
 ### Navigation
 Header links are 44px rounded-rectangle hit areas, 550 weight, muted icons. The current page sits on the green tint with deep-paddy text and a paddy icon. The language switch carries a strong hairline border. On phones, labels shorten and signed-in links take their own row.
