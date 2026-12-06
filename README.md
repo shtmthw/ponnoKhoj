@@ -1,3 +1,5 @@
+<img src="internal/web/static/favicon.svg" alt="ponnoKhoj logo: a taka sign (৳) whose bowl closes into a magnifying lens" width="72" height="72">
+
 # ponnoKhoj (পণ্যখোঁজ)
 
 [![CI](https://github.com/shtmthw/ponnoKhoj/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shtmthw/ponnoKhoj/actions/workflows/ci.yml)
