@@ -33,13 +33,18 @@ piece of evidence it relied on. No evidence, no guess: insufficient data returns
 
 ## Operating Context
 
-- Search takes free text in Bangla, English or both (Bangla digits, units such as `১ কেজি` / `1kg`), a price source (online,
-  local, estimate, all) and a location: a district, an upazila/thana, or an exact point with a radius (default 3 km, max 25 km).
-  Only a rounded (~1 km) location is ever stored.
+- Search takes free text in Bangla, English, Banglish or a mix (Bangla digits, units such as `১ কেজি` / `1kg`), a price source
+  (online, local, estimate, all) and a location: a district, an upazila/thana, or an exact point with a radius (default 3 km,
+  max 25 km). A synonym vocabulary makes "pen drive", "flash drive" and "পেনড্রাইভ" one thing, and ranking is kind-aware
+  ("laptop" finds laptops, not laptop RAM). Only a rounded (~1 km) location is ever stored.
 - Results show freshness: listings are fresh up to 7 days, stale up to 30, hidden after that. Online offers show when they were
   observed. Responses say which sources failed.
-- Estimates run as background jobs; the page polls for the result.
-- Online sources: Star Tech and Tech Land BD, electronics only (20 curated products). No compliant grocery source yet.
+- Estimates run as background jobs; the page polls for the result. Online prices refresh in the background too, and the
+  online panel updates itself when fresh ones arrive.
+- Online sources: six shops, read from their product pages only. Star Tech, Tech Land BD, PC House, Computer Village and
+  Skyland for electronics and laptops; Agora Superstores for branded groceries (the one shop read from its own markup, as it
+  publishes no structured data). They cover a reference catalogue of 66 products: 53 electronics and 13 groceries. Most other
+  grocery sites forbid automated reading (`docs/sources.md`).
 - Shops start pending and appear in search only after an admin verifies them. Demo shops are fictional and labelled "Demo".
 - Shop pages give the map, address, price list and a directions link. Maps are Leaflet on OpenStreetMap.
 
@@ -52,7 +57,6 @@ piece of evidence it relied on. No evidence, no guess: insufficient data returns
 - Bilingual: every string lives in `internal/web/catalogs/en.json` and `bn.json`; numbers and currency format per locale. The
   currency is BDT (৳); money is stored as integer poisha.
 - Not in scope for v1: payments, checkout, delivery, shopper accounts, native apps, recommendation feeds, vendor billing.
-- Known gap: the result tabs scroll sideways on very narrow screens instead of wrapping.
 
 ## Brand Commitments
 
@@ -64,7 +68,7 @@ piece of evidence it relied on. No evidence, no guess: insufficient data returns
 ## Evidence on Hand
 
 - Screenshots: `docs/screenshots/` (home, AI estimate in English and Bangla, local shops, online prices, shop, all sources on a
-  map, vendor dashboard and prices, admin).
+  map, vendor dashboard and prices, admin; on a phone: home, local shop results, and the Bangla estimate in the dark theme).
 - Estimator backtest (`docs/estimation.md`, run 2026-11-10): 562 held-out listings, MAPE 5.29%, range coverage 85.8%.
 - No real shops, users, testimonials, press or usage figures exist. Demo data is fictional and must stay labelled as demo.
 
