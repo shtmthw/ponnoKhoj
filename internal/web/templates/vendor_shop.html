@@ -20,7 +20,7 @@
   {{if $d.Bulk.Fatal}}<p class="error-text" role="alert">{{template "ico" "alert"}}<span>{{$d.Bulk.Fatal}}</span></p>{{else}}
   <p>{{$L.T "bulk.applied" ($L.Num $d.Bulk.Applied)}}{{if $d.Bulk.Flagged}} {{$L.T "bulk.flagged" ($L.Num $d.Bulk.Flagged)}}{{end}}</p>{{end}}
   {{if $d.Bulk.Errors}}
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="bulk-errors">
     <thead><tr><th scope="col">{{$L.T "bulk.line"}}</th><th scope="col">{{$L.T "bulk.problem"}}</th><th scope="col">{{$L.T "bulk.value"}}</th></tr></thead>
     <tbody>{{range $d.Bulk.Errors}}<tr><td>{{$L.Num .Line}}</td><td>{{$L.T (printf "bulk.error.%s" .Code)}}</td><td>{{.Detail}}</td></tr>{{end}}</tbody>
   </table></div>
@@ -109,14 +109,14 @@
   </td>
   <td class="grow" data-label="{{$L.T "table.updated"}}"><span class="fresh {{.Freshness}}">{{$L.T (printf "freshness.%s" .Freshness)}}</span> <span class="muted small">{{$L.Ago .UpdatedAt}}</span></td>
   <td class="trail">
-    <details class="confirm">
+    {{if not .AutoHidden}}<details class="confirm">
       <summary class="small">{{$L.T "form.delete"}}</summary>
       <form method="post" action="/vendor/listings/{{.ID}}/delete" hx-post="/vendor/listings/{{.ID}}/delete" hx-target="closest tr" hx-swap="outerHTML">
         <input type="hidden" name="shop" value="{{$shop}}">
         <span class="small muted">{{$L.T "form.delete_confirm"}}</span>
         <button class="btn danger solid small" type="submit">{{$L.T "form.delete_yes"}}</button>
       </form>
-    </details>
+    </details>{{end}}
   </td>
 </tr>
 {{end}}

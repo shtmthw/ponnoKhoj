@@ -134,6 +134,9 @@ type Params struct {
 	EnvelopeHigh float64
 	// MaxRingM is the widest ring searched for the same product.
 	MaxRingM float64
+	// PendingFor is how long a run may take: until then a pending estimate
+	// is still expected and is not offered again (at least minPending).
+	PendingFor time.Duration
 }
 
 // DefaultParams returns the documented defaults (docs/estimation.md).

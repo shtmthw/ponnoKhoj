@@ -22,6 +22,8 @@ import (
 // AuthVM is the login / sign-up form's view model.
 type AuthVM struct {
 	SignUp bool
+	// Admin is the admin entrance: no sign-up there.
+	Admin  bool
 	Action string
 	Next   string
 	Name   string
@@ -32,20 +34,34 @@ type AuthVM struct {
 func (s *Server) authPage(w http.ResponseWriter, r *http.Request, status int, vm AuthVM) {
 	l := s.localizer(r)
 	title := l.T("auth.login")
-	vm.Action = "/vendor/login"
-	if vm.SignUp {
+	vm.Action = vendorLogin
+	switch {
+	case vm.Admin:
+		title, vm.Action = l.T("auth.admin_login"), adminLogin
+	case vm.SignUp:
 		title, vm.Action = l.T("auth.signup"), "/vendor/signup"
 	}
-	w.Header().Set("Cache-Control", "no-store")
+	noStore(w)
 	s.render(w, r, status, "auth.html", s.page(r, title, vm))
 }
 
 func (s *Server) handleAuthForm(w http.ResponseWriter, r *http.Request) {
-	if s.currentUser(r) != nil {
-		http.Redirect(w, r, "/vendor", http.StatusSeeOther)
+	vm := AuthVM{SignUp: r.URL.Path == "/vendor/signup", Admin: r.URL.Path == adminLogin, Next: safeNext(r.URL.Query().Get("next"), "")}
+	// Signed in already. A shop owner at the admin entrance still gets the
+	// form: they may be changing accounts.
+	if u := s.currentUser(r); u != nil && (!vm.Admin || u.IsAdmin()) {
+		http.Redirect(w, r, homeOf(*u), http.StatusSeeOther)
 		return
 	}
-	s.authPage(w, r, http.StatusOK, AuthVM{SignUp: r.URL.Path == "/vendor/signup", Next: safeNext(r.URL.Query().Get("next"), "")})
+	s.authPage(w, r, http.StatusOK, vm)
+}
+
+// homeOf is where an account starts after signing in.
+func homeOf(u auth.User) string {
+	if u.IsAdmin() {
+		return "/admin"
+	}
+	return "/vendor"
 }
 
 // authErrorKey maps an auth error to a catalog key ("" = not a user error).
@@ -93,14 +109,25 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadRequest, "error.bad_request")
 		return
 	}
-	vm := AuthVM{Email: r.PostForm.Get("email"), Next: safeNext(r.PostForm.Get("next"), "")}
+	vm := AuthVM{Admin: r.URL.Path == adminLogin, Email: r.PostForm.Get("email"), Next: safeNext(r.PostForm.Get("next"), "")}
 	s.finishLogin(w, r, vm, r.PostForm.Get("password"))
 }
 
 func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, vm AuthVM, password string) {
-	token, _, err := s.d.Auth.Login(r.Context(), vm.Email, password)
+	role := domain.RoleVendor
+	if vm.Admin {
+		role = domain.RoleAdmin
+	}
+	token, user, err := s.d.Auth.LoginAs(r.Context(), role, vm.Email, password)
 	if err != nil {
-		if key := authErrorKey(err); key != "" {
+		key := authErrorKey(err)
+		if errors.Is(err, auth.ErrWrongRole) {
+			key = "auth.err.use_admin_login"
+			if vm.Admin {
+				key = "auth.err.not_admin"
+			}
+		}
+		if key != "" {
 			vm.SignUp = false
 			vm.Error = s.localizer(r).T(key)
 			s.authPage(w, r, http.StatusUnauthorized, vm)
@@ -109,8 +136,13 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, vm AuthVM, 
 		s.serverError(w, r, err)
 		return
 	}
-	s.d.Auth.SetSessionCookie(w, token)
-	http.Redirect(w, r, safeNext(vm.Next, "/vendor"), http.StatusSeeOther)
+	// The browser's previous session, if any, ends here rather than living
+	// on in the database without a cookie.
+	if err := s.d.Auth.Logout(r.Context(), s.d.Auth.TokenFromRequest(r)); err != nil {
+		s.d.Log.ErrorContext(r.Context(), "could not end the previous session", "error", err)
+	}
+	s.d.Auth.SetSessionCookie(w, token, user.Role)
+	http.Redirect(w, r, safeNext(vm.Next, homeOf(user)), http.StatusSeeOther)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -426,6 +458,8 @@ func (s *Server) handleListingSet(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.vendorFail(w, r, err)
 		return
+	case res.Hidden:
+		key = "flash.listing_rereview"
 	case res.Flagged:
 		key = "flash.listing_flagged"
 	}

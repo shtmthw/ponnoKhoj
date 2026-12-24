@@ -16,9 +16,9 @@ import (
 	"github.com/shtmthw/ponnoKhoj/internal/store/db"
 )
 
-// pendingTimeout is how long a pending estimate blocks a new request. If the
-// job never reports back (worker down), the request can be started again.
-const pendingTimeout = 2 * time.Minute
+// minPending is how long, at least, a pending estimate blocks a new request.
+// If the job never reports back (worker down), it can be started again.
+const minPending = 2 * time.Minute
 
 // StoredEvidence is the evidence summary saved with an estimate and shown to
 // the shopper.
@@ -104,7 +104,7 @@ func (s *Service) Lookup(ctx context.Context, productID int64, cell string, radi
 // enqueue the job, false when a live estimate (pending or ready) exists.
 func (s *Service) Begin(ctx context.Context, productID int64, cell string, radiusM int) (bool, error) {
 	_, err := s.store.BeginEstimate(ctx, db.BeginEstimateParams{
-		ProductID: productID, Cell: cell, RadiusM: int32(radiusM), ExpiresAt: s.now().Add(pendingTimeout), //nolint:gosec // radius is bucketed to <= 25000
+		ProductID: productID, Cell: cell, RadiusM: int32(radiusM), ExpiresAt: s.now().Add(max(minPending, s.params.PendingFor)), //nolint:gosec // radius is bucketed to <= 25000
 	})
 	if store.IsNotFound(err) {
 		return false, nil
@@ -215,7 +215,7 @@ func (s *Service) saveFailed(ctx context.Context, productID int64, cell string, 
 	s.count(domain.EstimateFailed, "")
 	saveErr := s.save(ctx, db.SaveEstimateParams{
 		ProductID: productID, Cell: cell, RadiusM: int32(radiusM), //nolint:gosec // radius is bucketed to <= 25000
-		Status: string(domain.EstimateFailed), ExpiresAt: s.now().Add(pendingTimeout),
+		Status: string(domain.EstimateFailed), ExpiresAt: s.now().Add(minPending),
 	}, StoredEvidence{})
 	return errors.Join(cause, saveErr)
 }

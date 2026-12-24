@@ -28,6 +28,13 @@ var activeStates = []rivertype.JobState{
 	rivertype.JobStateRetryable, rivertype.JobStateScheduled,
 }
 
+// Queues. Estimates have their own, so that a slow model never holds up price
+// refreshes and a serverless instance can work one without the other.
+const (
+	QueueRefresh  = river.QueueDefault // offer refreshes and maintenance
+	QueueEstimate = "estimates"
+)
+
 // RefreshOffersArgs refreshes one product's online offers from every
 // enabled source.
 type RefreshOffersArgs struct {
@@ -54,7 +61,7 @@ func (EstimateArgs) Kind() string { return "estimate" }
 
 // InsertOpts deduplicates identical in-flight estimate requests.
 func (EstimateArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
+	return river.InsertOpts{Queue: QueueEstimate, MaxAttempts: 3, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: activeStates}}
 }
 
 // MaintenanceArgs runs housekeeping: expired sessions and estimates are
@@ -112,7 +119,22 @@ type WorkerDeps struct {
 	OfferCacheTTL time.Duration
 	OfferMaxAge   time.Duration
 	Concurrency   int
+	// EstimateTimeout bounds one estimate job (default DefaultEstimateTimeout).
+	EstimateTimeout time.Duration
 }
+
+// DefaultEstimateTimeout gives estimates room for an LLM refinement
+// (LLM_TIMEOUT is validated to at most five minutes) on top of evidence
+// gathering.
+const DefaultEstimateTimeout = 6 * time.Minute
+
+// jobTimeout bounds every other job, and rescueAfter is when a job whose
+// process died (still marked running) is handed to another one. It must
+// exceed the longest timeout.
+const (
+	jobTimeout  = 2 * time.Minute
+	rescueAfter = 10 * time.Minute
+)
 
 // MaintenanceInterval is how often housekeeping runs.
 const MaintenanceInterval = 15 * time.Minute
@@ -123,25 +145,37 @@ type Worker struct {
 	log    *slog.Logger
 }
 
-// NewWorker builds the River client that works the queues.
-func NewWorker(deps WorkerDeps) (*Worker, error) {
+// workerConfig is the River configuration shared by the worker process and
+// the serverless Runner: which jobs exist and how long they may take.
+func workerConfig(deps WorkerDeps, queues ...string) *river.Config {
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &refreshWorker{deps: deps})
 	river.AddWorker(workers, &estimateWorker{deps: deps})
 	river.AddWorker(workers, &maintenanceWorker{deps: deps})
-	client, err := river.NewClient(riverpgxv5.New(deps.Store.Pool), &river.Config{
-		Logger:     deps.Log,
-		Workers:    workers,
-		Queues:     map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: deps.Concurrency}},
-		JobTimeout: 2 * time.Minute,
-		PeriodicJobs: []*river.PeriodicJob{
-			river.NewPeriodicJob(
-				river.PeriodicInterval(MaintenanceInterval),
-				func() (river.JobArgs, *river.InsertOpts) { return MaintenanceArgs{}, nil },
-				&river.PeriodicJobOpts{RunOnStart: true},
-			),
-		},
-	})
+	cfg := &river.Config{
+		Logger:               deps.Log,
+		Workers:              workers,
+		Queues:               map[string]river.QueueConfig{},
+		JobTimeout:           jobTimeout,
+		RescueStuckJobsAfter: rescueAfter,
+	}
+	for _, q := range queues {
+		cfg.Queues[q] = river.QueueConfig{MaxWorkers: deps.Concurrency}
+	}
+	return cfg
+}
+
+// NewWorker builds the River client that works the queues.
+func NewWorker(deps WorkerDeps) (*Worker, error) {
+	cfg := workerConfig(deps, QueueRefresh, QueueEstimate)
+	cfg.PeriodicJobs = []*river.PeriodicJob{
+		river.NewPeriodicJob(
+			river.PeriodicInterval(MaintenanceInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return MaintenanceArgs{}, nil },
+			&river.PeriodicJobOpts{RunOnStart: true},
+		),
+	}
+	client, err := river.NewClient(riverpgxv5.New(deps.Store.Pool), cfg)
 	if err != nil {
 		return nil, fmt.Errorf("jobs: worker client: %w", err)
 	}
@@ -204,9 +238,13 @@ type estimateWorker struct {
 	deps WorkerDeps
 }
 
-// Timeout gives estimates room for an LLM refinement (LLM_TIMEOUT is
-// validated to at most five minutes) on top of evidence gathering.
-func (w *estimateWorker) Timeout(*river.Job[EstimateArgs]) time.Duration { return 6 * time.Minute }
+// Timeout implements river.Worker.
+func (w *estimateWorker) Timeout(*river.Job[EstimateArgs]) time.Duration {
+	if w.deps.EstimateTimeout > 0 {
+		return w.deps.EstimateTimeout
+	}
+	return DefaultEstimateTimeout
+}
 
 func (w *estimateWorker) Work(ctx context.Context, job *river.Job[EstimateArgs]) error {
 	err := w.deps.Estimates.Run(ctx, job.Args.ProductID, job.Args.Cell, job.Args.RadiusM)
@@ -233,6 +271,9 @@ func (w *maintenanceWorker) run(ctx context.Context) error {
 	estimates, err := w.deps.Store.DeleteExpiredEstimates(ctx)
 	if err != nil {
 		return fmt.Errorf("jobs: delete expired estimates: %w", err)
+	}
+	if _, err := w.deps.Store.DeleteOldRateCounters(ctx); err != nil {
+		return fmt.Errorf("jobs: delete old rate counters: %w", err)
 	}
 	queued := 0
 	if w.deps.Refresher.HasSources() {

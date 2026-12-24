@@ -242,3 +242,34 @@ func TestConfigDocTableMatchesVars(t *testing.T) {
 		t.Errorf("docs/configuration.md documents %s, which the config package does not read", name)
 	}
 }
+
+func TestHostDefaults(t *testing.T) {
+	t.Parallel()
+	vercel := map[string]string{"VERCEL": "1", "PORT": "3000", "VERCEL_PROJECT_PRODUCTION_URL": "ponno.example"}
+	c, err := Load(env(vercel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Env != "prod" || !c.Serverless || c.HTTPAddr != ":3000" || c.MetricsAddr != "off" || c.ClientIPHeader != "X-Real-Ip" ||
+		c.PublicBaseURL != "https://ponno.example" || c.DBMaxConns != 5 || c.ShutdownDrainDelay != 0 || !c.CookieSecure || c.LogFormat != "json" {
+		t.Errorf("Vercel defaults wrong: %+v", c)
+	}
+	// What the operator sets wins over what the host implies.
+	vercel["PUBLIC_BASE_URL"], vercel["DB_MAX_CONNS"], vercel["HTTP_ADDR"] = "https://my.example", "8", ":9999"
+	if c, err = Load(env(vercel)); err != nil || c.PublicBaseURL != "https://my.example" || c.DBMaxConns != 8 || c.HTTPAddr != ":9999" {
+		t.Errorf("overrides lost: %+v, %v", c, err)
+	}
+	// PORT alone (other hosts) only moves the listener.
+	if c, err = Load(env(map[string]string{"PORT": "4000"})); err != nil || c.HTTPAddr != ":4000" || c.Serverless || c.Env != "dev" || c.ClientIPHeader != "" {
+		t.Errorf("PORT alone: %+v, %v", c, err)
+	}
+	// Locally nothing trusts a client-supplied address header.
+	if c, err = Load(env(nil)); err != nil || c.ClientIPHeader != "" || c.Serverless || c.AdminSessionTTL != 12*time.Hour {
+		t.Errorf("plain defaults: %+v, %v", c, err)
+	}
+	llm := map[string]string{"VERCEL": "1", "LLM_ENABLED": "true", "LLM_BASE_URL": "https://llm.example/v1", "LLM_MODEL": "m", "LLM_TIMEOUT": "4m", "CRON_SECRET": "short"}
+	_, err = Load(env(llm))
+	if err == nil || !strings.Contains(err.Error(), "LLM_TIMEOUT") || !strings.Contains(err.Error(), "CRON_SECRET") {
+		t.Errorf("want LLM_TIMEOUT and CRON_SECRET rejected, got %v", err)
+	}
+}

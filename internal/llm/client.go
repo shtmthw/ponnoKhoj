@@ -65,6 +65,10 @@ type Client interface {
 // ErrEmptyResponse means the endpoint returned no choices.
 var ErrEmptyResponse = errors.New("llm: response contains no choices")
 
+// ErrTruncated means the model spent its whole completion allowance
+// (LLM_MAX_TOKENS) before answering, as reasoning models do when it is small.
+var ErrTruncated = errors.New("llm: the model ran out of completion tokens before answering (raise LLM_MAX_TOKENS)")
+
 // APIError is a non-2xx reply from the endpoint.
 type APIError struct {
 	Status int
@@ -85,7 +89,9 @@ func NewHTTPClient(baseURL, apiKey string) *HTTPClient {
 	return &HTTPClient{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		apiKey:  apiKey,
-		http:    &http.Client{Timeout: 2 * time.Minute}, // callers pass a tighter context deadline
+		// Callers pass the real deadline (LLM_TIMEOUT, up to five minutes)
+		// in the context; this is only a backstop above it.
+		http: &http.Client{Timeout: 6 * time.Minute},
 	}
 }
 
@@ -124,7 +130,8 @@ type (
 	}
 	wireResponse struct {
 		Choices []struct {
-			Message wireMessage `json:"message"`
+			Message      wireMessage `json:"message"`
+			FinishReason string      `json:"finish_reason"`
 		} `json:"choices"`
 		Usage struct {
 			PromptTokens     int `json:"prompt_tokens"`
@@ -189,6 +196,9 @@ func (c *HTTPClient) Chat(ctx context.Context, req Request) (Response, error) {
 	}
 	if wm.Content != nil {
 		out.Message.Content = *wm.Content
+	}
+	if wresp.Choices[0].FinishReason == "length" && strings.TrimSpace(out.Message.Content) == "" && len(wm.ToolCalls) == 0 {
+		return out, ErrTruncated
 	}
 	for _, tc := range wm.ToolCalls {
 		out.Message.ToolCalls = append(out.Message.ToolCalls, ToolCall{ID: tc.ID, Name: tc.Function.Name, Arguments: tc.Function.Arguments})

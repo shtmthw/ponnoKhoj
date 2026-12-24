@@ -30,6 +30,10 @@
     document.head.insertBefore(css, document.head.querySelector('link[rel="stylesheet"]'));
     var js = document.createElement("script");
     js.src = body.dataset.leafletJs;
+    js.onerror = function () { // a dropped connection: the next map tries again
+      leafletWaiters = null;
+      js.remove();
+    };
     js.onload = function () {
       var waiting = leafletWaiters;
       leafletWaiters = null;
@@ -95,7 +99,12 @@
     var lat = parseFloat(el.dataset.lat);
     var lng = parseFloat(el.dataset.lng);
     if (isNaN(lat) || isNaN(lng)) { return; }
-    var map = L.map(el, { scrollWheelZoom: false }).setView([lat, lng], parseInt(el.dataset.zoom || "13", 10));
+    var picks = !!el.dataset.latInput;
+    // On a touch screen a map the shopper only looks at must not swallow the
+    // swipe that scrolls the page: it can be dragged once it is tapped, until
+    // the next touch elsewhere. Pinching always zooms.
+    var touch = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    var map = L.map(el, { scrollWheelZoom: false, dragging: picks || !touch }).setView([lat, lng], parseInt(el.dataset.zoom || "13", 10));
     el._pkMap = map;
     // The map's box can still change after it starts (fonts settling, the
     // sticky rail, a phone turning): keep Leaflet's idea of its size true.
@@ -107,6 +116,12 @@
     // scrolls past it.
     map.on("focus click", function () { map.scrollWheelZoom.enable(); });
     map.on("blur mouseout", function () { map.scrollWheelZoom.disable(); });
+    if (touch && !picks) {
+      map.on("click popupopen", function () { map.dragging.enable(); });
+      document.addEventListener("touchstart", function (e) {
+        if (!el.contains(e.target)) { map.dragging.disable(); }
+      }, { passive: true });
+    }
 
     var markers = [];
     try { markers = JSON.parse(el.dataset.markers || "[]"); } catch (e) { markers = []; }
@@ -131,7 +146,8 @@
     }
     if (el.dataset.radius) {
       var circle = L.circle([lat, lng], { radius: parseFloat(el.dataset.radius), weight: 1, fillOpacity: 0.05 }).addTo(map);
-      map.fitBounds(circle.getBounds());
+      // Price tags stand above their pins: leave them room at the top.
+      map.fitBounds(circle.getBounds(), { paddingTopLeft: [8, tags.length ? 36 : 8], paddingBottomRight: [8, 8] });
     } else if (points.length > 1) {
       map.fitBounds(points, { padding: [40, 40], maxZoom: 15 });
     } else if (points.length === 1) {
@@ -232,6 +248,23 @@
     });
   }
 
+  // One message at a time, built from text only.
+  function toast(text) {
+    var old = document.querySelector(".toast");
+    if (old) { old.remove(); }
+    var box = document.createElement("div");
+    box.className = "toast";
+    box.setAttribute("role", "alert");
+    box.appendChild(textNode(text));
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn ghost small";
+    close.textContent = document.body.dataset.msgClose;
+    close.addEventListener("click", function () { box.remove(); });
+    box.appendChild(close);
+    document.body.appendChild(box);
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     watchMaps(document);
     initWhere(document);
@@ -241,11 +274,38 @@
       watchMaps(e.target);
     });
 
+    // HTMX leaves the page as it was when a request fails, which looks like
+    // a dead button. Polls retry by themselves; what someone asked for is
+    // worth a word.
+    function failed(e) {
+      var cfg = e.detail.requestConfig || {};
+      if (cfg.verb === "get" || (e.detail.xhr && e.detail.xhr.getResponseHeader("HX-Redirect"))) { return; }
+      toast(e.detail.xhr && e.detail.xhr.status === 429 ? document.body.dataset.msgLimited : document.body.dataset.msgFailed);
+    }
+    document.body.addEventListener("htmx:responseError", failed);
+    document.body.addEventListener("htmx:sendError", failed);
+    document.body.addEventListener("htmx:timeout", failed);
+
+    // The current match first in view on the phone's one-line list.
+    document.querySelectorAll(".chips-row [aria-current]").forEach(function (a) {
+      var row = a.closest(".chips-row");
+      row.scrollLeft = a.offsetLeft - row.offsetLeft - 16;
+    });
+
     document.querySelectorAll("[data-geolocate]").forEach(function (btn) {
       if (!navigator.geolocation) { return; }
       btn.hidden = false;
+      var label = btn.querySelector("span") || btn;
+      var idle = label.textContent;
+      function busy(on, text) {
+        btn.disabled = on;
+        btn.setAttribute("aria-busy", on ? "true" : "false");
+        label.textContent = text;
+      }
       btn.addEventListener("click", function () {
+        busy(true, btn.dataset.busyText || idle);
         navigator.geolocation.getCurrentPosition(function (pos) {
+          busy(false, idle);
           var el = document.getElementById(btn.dataset.geolocate);
           if (!el) { return; }
           withLeaflet(function () {
@@ -253,7 +313,7 @@
             if (el._pkSetPin) { el._pkSetPin(pos.coords.latitude, pos.coords.longitude, true); }
           });
         }, function () {
-          btn.textContent = btn.dataset.failedText;
+          busy(false, btn.dataset.failedText);
         }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
       });
     });

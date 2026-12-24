@@ -541,3 +541,128 @@ func TestNewServerReportsBindErrors(t *testing.T) {
 		t.Error("binding a used metrics port succeeded")
 	}
 }
+
+func TestClientIPFromHeaderAndKey(t *testing.T) {
+	t.Parallel()
+	r := NewClientIPResolver(nil).FromHeader("X-Real-Ip")
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "127.0.0.1:5000"
+	for header, want := range map[string]string{
+		"203.0.113.7":             "203.0.113.7",
+		" 203.0.113.7 ":           "203.0.113.7",
+		"::ffff:203.0.113.7":      "203.0.113.7",
+		"2001:db8:1:2:aaaa::1":    "2001:db8:1:2::/64",
+		"2001:db8:1:2:bbbb::ffff": "2001:db8:1:2::/64", // same customer, another address
+		"":                        "127.0.0.1",
+		"not an address":          "127.0.0.1",
+	} {
+		req.Header.Set("X-Real-Ip", header)
+		if got := r.ClientKey(req); got != want {
+			t.Errorf("ClientKey(%q) = %q, want %q", header, got, want)
+		}
+	}
+	req.Header.Set("X-Real-Ip", "203.0.113.9")
+	if got := NewClientIPResolver(nil).ClientIP(req); got != "127.0.0.1" {
+		t.Errorf("the header was trusted without configuration: %q", got)
+	}
+}
+
+func TestSharedRateLimit(t *testing.T) {
+	t.Parallel()
+	hits := map[string]int{}
+	var fail error
+	counter := func(_ context.Context, key string) (int, error) { hits[key]++; return hits[key], fail }
+	ip := func(*http.Request) string { return "client" }
+	limited := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTooManyRequests) }
+	call := func(l *RateLimiter) int { // each limiter is a fresh process with its own buckets
+		rec := httptest.NewRecorder()
+		l.Middleware(ip, limited)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+		return rec.Code
+	}
+	for i := 1; i <= 4; i++ {
+		want := http.StatusOK
+		if i > 3 {
+			want = http.StatusTooManyRequests
+		}
+		if got := call(NewRateLimiter(3).Share(counter)); got != want {
+			t.Errorf("request %d in a new process = %d, want %d", i, got, want)
+		}
+	}
+	// A broken counter must not take the site down.
+	fail = errors.New("database unreachable")
+	if got := call(NewRateLimiter(3).Share(counter)); got != http.StatusOK {
+		t.Errorf("with a failing counter = %d, want 200", got)
+	}
+}
+
+// Past the server's ReadTimeout net/http cancels the request context; a
+// route with a longer limit must outlive it.
+func TestTimeoutFuncOutlivesReadTimeout(t *testing.T) {
+	t.Parallel()
+	slow := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+			t.Errorf("context ended early: %v", r.Context().Err())
+		case <-time.After(400 * time.Millisecond):
+		}
+		_, _ = io.WriteString(w, "done")
+	})
+	srv := httptest.NewUnstartedServer(TimeoutFunc(func(*http.Request) time.Duration { return 5 * time.Second })(slow))
+	srv.Config.ReadTimeout, srv.Config.WriteTimeout = 100*time.Millisecond, 200*time.Millisecond
+	srv.Start()
+	defer srv.Close()
+	resp, err := http.Get(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if body, _ := io.ReadAll(resp.Body); resp.StatusCode != http.StatusOK || string(body) != "done" {
+		t.Errorf("slow route = %d %q", resp.StatusCode, body)
+	}
+}
+
+func TestServerWithoutMetricsListener(t *testing.T) {
+	t.Parallel()
+	var logs bytes.Buffer
+	srv, err := NewServer(context.Background(), testLogger(&logs), ServerConfig{Addr: "127.0.0.1:0", MetricsAddr: MetricsOff, ShutdownTimeout: time.Second}, LivezHandler(), http.NewServeMux(), &Readiness{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if srv.MetricsAddr() != MetricsOff {
+		t.Errorf("metrics address = %q", srv.MetricsAddr())
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- srv.Run(ctx) }()
+	resp, err := http.Get("http://" + srv.Addr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("shutdown: %v", err)
+	}
+}
+
+// Leaving a page cancels its requests. That is not a server error; a handler
+// that runs out of time is.
+func TestClientHangUpIsNotAServerError(t *testing.T) {
+	t.Parallel()
+	slow := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+	run := func(ctx context.Context) (int, string) {
+		var logs bytes.Buffer
+		obs := &fakeObserver{}
+		h := Chain(slow, Observe(testLogger(&logs), obs, noop.NewTracerProvider().Tracer("t"), func(*http.Request) string { return "" }), Timeout(50*time.Millisecond))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx))
+		return obs.seen[0].status, logs.String()
+	}
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	if status, logs := run(gone); status != 499 || strings.Contains(logs, `"ERROR"`) {
+		t.Errorf("client hang-up recorded as %d: %s", status, logs)
+	}
+	if status, logs := run(context.Background()); status != http.StatusServiceUnavailable || !strings.Contains(logs, `"ERROR"`) {
+		t.Errorf("timeout recorded as %d: %s", status, logs)
+	}
+}

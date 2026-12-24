@@ -1,0 +1,26 @@
+# What the Vercel CLI does not upload. This file replaces .gitignore for the
+# CLI, so secrets and build output are listed here again.
+.env
+.env.*
+**/.env
+**/.env.*
+kubeconfig*
+*.kubeconfig
+.git
+/bin/
+/dist/
+.run
+.playwright-mcp
+.impeccable
+.claude
+.github
+
+# Not part of the server.
+/docs/
+/test/
+/tools/
+/deploy/*
+!/deploy/vercel
+*.md
+Dockerfile
+Makefile

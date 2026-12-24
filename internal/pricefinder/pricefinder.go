@@ -29,6 +29,13 @@ type Enqueuer interface {
 	EnqueueEstimate(ctx context.Context, productID int64, cell string, radiusM int) error
 }
 
+// Driver works queued jobs on hosts without a worker process. Each method
+// returns when the job's result is stored or its time budget is spent.
+type Driver interface {
+	DriveEstimate(ctx context.Context, productID int64, cell string, radiusM int) error
+	DriveRefresh(ctx context.Context, productID int64) error
+}
+
 // Config configures searching.
 type Config struct {
 	DefaultRadiusM int
@@ -42,6 +49,8 @@ type Config struct {
 	SourcesEnabled       int
 	SearchSourcesEnabled int
 	PageSize             int
+	// Driver is nil where a worker process runs the queues.
+	Driver Driver
 }
 
 // Service implements search.
@@ -262,23 +271,29 @@ func (s *Service) Candidates(ctx context.Context, q search.Query, categoryID *in
 	}
 	var cands []search.Candidate
 	byID := map[int64]db.SearchProductsRow{}
-	for _, via := range q.Searches() {
-		rows, err := s.store.SearchProducts(ctx, db.SearchProductsParams{Key: via.Key, CategoryID: categoryID, MaxResults: 40})
-		if err != nil {
-			return nil, fmt.Errorf("pricefinder: search products: %w", err)
-		}
-		for _, r := range rows {
-			qty := domain.Quantity{Value: r.Quantity, Unit: domain.Unit(r.Unit)}
-			var aliases []string
-			if r.AliasKeys != "" {
-				aliases = strings.Split(r.AliasKeys, "|")
+	err := s.store.InSearchTx(ctx, func(tx *db.Queries) error {
+		for _, via := range q.Searches() {
+			rows, err := tx.SearchProducts(ctx, db.SearchProductsParams{Key: via.Key, CategoryID: categoryID, MaxResults: 40})
+			if err != nil {
+				return fmt.Errorf("pricefinder: search products: %w", err)
 			}
-			cands = append(cands, search.Candidate{
-				ProductID: r.ID, Similarity: r.Similarity, Quantity: &qty,
-				NameEn: r.NameEn, NameBn: r.NameBn, Key: r.SearchKey, AliasKeys: aliases, Via: via,
-			})
-			byID[r.ID] = r
+			for _, r := range rows {
+				qty := domain.Quantity{Value: r.Quantity, Unit: domain.Unit(r.Unit)}
+				var aliases []string
+				if r.AliasKeys != "" {
+					aliases = strings.Split(r.AliasKeys, "|")
+				}
+				cands = append(cands, search.Candidate{
+					ProductID: r.ID, Similarity: r.Similarity, Quantity: &qty,
+					NameEn: r.NameEn, NameBn: r.NameBn, Key: r.SearchKey, AliasKeys: aliases, Via: via,
+				})
+				byID[r.ID] = r
+			}
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	cands = search.Rank(q, cands)
 	out := make([]Product, 0, min(len(cands), limit))
@@ -527,6 +542,35 @@ func (s *Service) localArea(ctx context.Context, productID int64, place *Resolve
 // refresh is in flight), so the panel knows when to stop asking.
 func (s *Service) Online(ctx context.Context, productID int64) (*OnlineResult, error) {
 	return s.online(ctx, productID)
+}
+
+// OnlineSettled is Online for a caller that can wait, such as the panel's
+// poll. Without a worker process it runs a pending refresh first; with one
+// it is just Online.
+func (s *Service) OnlineSettled(ctx context.Context, productID int64) (*OnlineResult, error) {
+	res, err := s.online(ctx, productID)
+	if err != nil || !res.Refreshing || s.cfg.Driver == nil {
+		return res, err
+	}
+	if err := s.cfg.Driver.DriveRefresh(ctx, productID); err != nil {
+		s.log.ErrorContext(ctx, "could not run the offers refresh", "product_id", productID, "error", err)
+		return res, nil
+	}
+	return s.online(ctx, productID)
+}
+
+// EstimateSettled is Estimate for a caller that can wait. Without a worker
+// process it runs a pending estimate first; with one it is just Estimate.
+func (s *Service) EstimateSettled(ctx context.Context, productID int64, place *ResolvedPlace, radiusM int, start bool) (*EstimateResult, error) {
+	res, err := s.Estimate(ctx, productID, place, radiusM, start)
+	if err != nil || res.State != string(domain.EstimatePending) || s.cfg.Driver == nil {
+		return res, err
+	}
+	if err := s.cfg.Driver.DriveEstimate(ctx, productID, res.Cell, res.RadiusM); err != nil {
+		s.log.ErrorContext(ctx, "could not run the estimate", "product_id", productID, "error", err)
+		return res, nil
+	}
+	return s.Estimate(ctx, productID, place, radiusM, false)
 }
 
 // online returns cached offers immediately and queues a refresh when the

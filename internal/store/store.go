@@ -18,7 +18,8 @@ import (
 // WordSimilarityThreshold is the pg_trgm threshold for the "<%" operator used
 // by product search. The extension's default (0.6) drops multi-word queries
 // whose words are not adjacent in the product key; 0.45 keeps them while
-// still using the trigram index. Ranking happens afterwards in Go.
+// still using the trigram index. Ranking happens afterwards in Go. InSearchTx
+// applies it.
 const WordSimilarityThreshold = "0.45"
 
 // Store bundles the connection pool with the generated queries.
@@ -27,7 +28,19 @@ type Store struct {
 	*db.Queries
 }
 
-// Open connects to Postgres and verifies the connection.
+// InSearchTx runs fn in a transaction with the product-search threshold set.
+func (s *Store) InSearchTx(ctx context.Context, fn func(q *db.Queries) error) error {
+	return s.InTx(ctx, func(q *db.Queries) error {
+		if err := q.SetWordSimilarityThreshold(ctx, WordSimilarityThreshold); err != nil {
+			return fmt.Errorf("store: set search threshold: %w", err)
+		}
+		return fn(q)
+	})
+}
+
+// Open connects to Postgres and verifies the connection. The connection sets
+// no session state beyond application_name, so it works through a
+// transaction-mode pooler.
 func Open(ctx context.Context, databaseURL string, maxConns int32) (*Store, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
@@ -40,7 +53,6 @@ func Open(ctx context.Context, databaseURL string, maxConns int32) (*Store, erro
 	cfg.MaxConnLifetime = 30 * time.Minute
 	cfg.MaxConnIdleTime = 5 * time.Minute
 	cfg.ConnConfig.RuntimeParams["application_name"] = "ponnokhoj"
-	cfg.ConnConfig.RuntimeParams["pg_trgm.word_similarity_threshold"] = WordSimilarityThreshold
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("store: create pool: %w", err)

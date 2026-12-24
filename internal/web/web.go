@@ -313,6 +313,9 @@ func (s *Server) Register(rt *httpx.Router) {
 	rt.HandleFunc("GET /vendor/products/new", s.handleProposeForm, user)
 	rt.HandleFunc("POST /vendor/products/new", s.handlePropose, user)
 
+	rt.HandleFunc("GET /admin/login", s.handleAuthForm)
+	rt.HandleFunc("POST /admin/login", s.handleLogin, limit(s.d.Limits.Auth))
+	rt.HandleFunc("POST /admin/logout", s.handleLogout)
 	rt.HandleFunc("GET /admin", s.handleAdmin, admin)
 	rt.HandleFunc("POST /admin/shops/{id}/status", s.handleAdminShopStatus, admin)
 	rt.HandleFunc("POST /admin/reports/resolve", s.handleAdminResolve, admin)
@@ -323,6 +326,12 @@ func (s *Server) Register(rt *httpx.Router) {
 		demo := newDemoShop(s.d.Cfg.PublicBaseURL)
 		rt.HandleFunc("GET /demo-shop/search", demo.handleSearch)
 		rt.HandleFunc("GET /demo-shop/p/{slug}", demo.handleProduct)
+	}
+	// A trailing slash is a common way to type these.
+	for _, p := range []string{"/vendor", "/admin"} {
+		rt.HandleFunc("GET "+p+"/{$}", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, p, http.StatusSeeOther)
+		})
 	}
 	rt.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusNotFound, "error.not_found")
@@ -353,31 +362,65 @@ func (s *Server) currentUser(r *http.Request) *auth.User {
 	return &u
 }
 
-func (s *Server) requireUser(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		u := s.currentUser(r)
-		if u == nil {
-			target := "/vendor/login"
-			if r.Method == http.MethodGet {
-				target += "?next=" + url.QueryEscape(r.URL.RequestURI())
-			}
-			http.Redirect(w, r, target, http.StatusSeeOther)
-			return
-		}
-		// Signed-in pages are personal: never cache them.
-		w.Header().Set("Cache-Control", "no-store")
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxUser, u)))
-	})
-}
+// The two entrances. Each admits its own kind of account only.
+const (
+	vendorLogin = "/vendor/login"
+	adminLogin  = "/admin/login"
+)
+
+func (s *Server) requireUser(next http.Handler) http.Handler { return s.signedIn(vendorLogin, next) }
 
 func (s *Server) requireAdmin(next http.Handler) http.Handler {
-	return s.requireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return s.signedIn(adminLogin, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if u := s.currentUser(r); u == nil || !u.IsAdmin() {
 			s.renderError(w, r, http.StatusForbidden, "error.forbidden")
 			return
 		}
 		next.ServeHTTP(w, r)
 	}))
+}
+
+// signedIn lets signed-in users through and sends everyone else to login.
+func (s *Server) signedIn(login string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Signed-in pages are personal: never cache or index them.
+		noStore(w)
+		u := s.currentUser(r)
+		if u != nil {
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxUser, u)))
+			return
+		}
+		back := ""
+		if r.Method == http.MethodGet {
+			back = r.URL.RequestURI()
+		}
+		if r.Header.Get("HX-Request") != "" {
+			// The session ended while a page was open. HTMX would follow a
+			// redirect and swap the login page into a table row; this
+			// header makes the browser itself go there, and then come back
+			// to the page rather than to the fragment.
+			back = ""
+			if page, err := url.Parse(r.Header.Get("HX-Current-URL")); err == nil && page.Path != "" {
+				back = page.RequestURI()
+			}
+			w.Header().Set("HX-Redirect", loginURL(login, back))
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		http.Redirect(w, r, loginURL(login, back), http.StatusSeeOther) //nolint:gosec // G710: login is one of our two login paths; back is escaped into its query
+	})
+}
+
+func loginURL(login, back string) string {
+	if back = safeNext(back, ""); back == "" {
+		return login
+	}
+	return login + "?next=" + url.QueryEscape(back)
+}
+
+func noStore(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 }
 
 func (s *Server) localizer(r *http.Request) *Localizer { return s.catalog.For(languageOf(r)) }
@@ -415,7 +458,7 @@ func flashKind(key string) string {
 	switch {
 	case strings.HasPrefix(key, "flash.err."):
 		return "error"
-	case key == "flash.listing_flagged":
+	case key == "flash.listing_flagged", key == "flash.listing_rereview":
 		return "warn"
 	}
 	return "ok"
@@ -456,10 +499,30 @@ func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) 
 	s.renderError(w, r, http.StatusInternalServerError, "error.internal")
 }
 
-// parseForm parses a small urlencoded form (capped at 64 KiB).
+// parseForm parses a small urlencoded form (capped at 64 KiB). Text comes
+// out as Postgres can store it: valid UTF-8 without control characters.
 func parseForm(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
-	return r.ParseForm() == nil
+	if r.ParseForm() != nil {
+		return false
+	}
+	for _, values := range []url.Values{r.Form, r.PostForm} {
+		for _, vs := range values {
+			for i, v := range vs {
+				vs[i] = cleanText(v)
+			}
+		}
+	}
+	return true
+}
+
+func cleanText(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < ' ' && r != '\n' && r != '\r' && r != '\t' || r == 0x7f {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(s, ""))
 }
 
 func pathID(r *http.Request, name string) (int64, bool) {
@@ -516,7 +579,7 @@ func (s *Server) handleRobots(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	// The demo shop is fictional: only ponnoKhoj's own bot may read it.
 	_, _ = w.Write([]byte("User-agent: ponnoKhojBot\nAllow: /demo-shop/\nDisallow: /\n\n" +
-		"User-agent: *\nDisallow: /vendor/\nDisallow: /admin\nDisallow: /api/\nDisallow: /demo-shop/\nDisallow: /estimate\n"))
+		"User-agent: *\nDisallow: /vendor\nDisallow: /admin\nDisallow: /api/\nDisallow: /internal/\nDisallow: /demo-shop/\nDisallow: /estimate\nDisallow: /online\nDisallow: /lang\n"))
 }
 
 // searchesOnly applies a rate-limit middleware to actual searches (a query
@@ -539,7 +602,9 @@ func searchesOnly(limited httpx.Middleware) httpx.Middleware {
 // the layout's <link rel="icon">, such as the JSON API) at the SVG icon.
 func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=86400")
-	http.Redirect(w, r, s.assets.Path("favicon.svg"), http.StatusMovedPermanently)
+	// The plain name, not the hashed one: this redirect outlives a release,
+	// the hashed file does not.
+	http.Redirect(w, r, "/static/favicon.svg", http.StatusFound)
 }
 
 func (s *Server) handleLang(w http.ResponseWriter, r *http.Request) {

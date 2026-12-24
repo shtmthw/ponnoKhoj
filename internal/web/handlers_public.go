@@ -425,7 +425,10 @@ func (s *Server) handleUpazilaOptions(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	w.Header().Set("Cache-Control", "public, max-age=3600")
+	// The names are in the language of the cookie, so a cached copy must not
+	// answer after a language switch.
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Header().Set("Vary", "Cookie, Accept-Language")
 	s.renderNamed(w, r, http.StatusOK, "search.html", "upazila_options", map[string]any{
 		"L": s.localizer(r), "Upazilas": upazilas, "Selected": int64(0), "HasDistrict": districtID > 0,
 	})
@@ -527,7 +530,7 @@ func (s *Server) handleOnlinePoll(w http.ResponseWriter, r *http.Request) {
 		s.estimateError(w, r, err)
 		return
 	}
-	res, err := s.d.Finder.Online(r.Context(), productID)
+	res, err := s.d.Finder.OnlineSettled(r.Context(), productID)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -553,7 +556,9 @@ func (s *Server) handleEstimateStart(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("HX-Request") == "" {
 		resolved, err := s.d.Finder.Resolve(r.Context(), place)
 		if err == nil {
-			_, err = s.d.Finder.Estimate(r.Context(), productID, resolved, f.RadiusM, true)
+			// This visitor has no polling: where nothing else would run the
+			// job, wait for it here.
+			_, err = s.d.Finder.EstimateSettled(r.Context(), productID, resolved, f.RadiusM, true)
 		}
 		if err != nil {
 			s.estimateError(w, r, err)
@@ -586,7 +591,13 @@ func (s *Server) estimatePanel(w http.ResponseWriter, r *http.Request, productID
 		s.estimateError(w, r, err)
 		return
 	}
-	res, err := s.d.Finder.Estimate(r.Context(), productID, resolved, f.RadiusM, start)
+	// Starting answers at once with the working state; the poll that follows
+	// waits for the result where there is no worker process.
+	lookup := s.d.Finder.EstimateSettled
+	if start {
+		lookup = s.d.Finder.Estimate
+	}
+	res, err := lookup(r.Context(), productID, resolved, f.RadiusM, start)
 	if err != nil {
 		s.estimateError(w, r, err)
 		return

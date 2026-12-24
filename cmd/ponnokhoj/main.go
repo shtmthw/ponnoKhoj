@@ -27,6 +27,8 @@ Usage:
   ponnokhoj worker                     run background jobs (River)
   ponnokhoj migrate up|down|version    apply or roll back schema migrations
   ponnokhoj seed [--demo]              load areas and categories (and demo data)
+  ponnokhoj admin create --email EMAIL [--name NAME]
+                                       create an admin, or reset one's password
   ponnokhoj healthcheck [--url URL]    probe a running server's /readyz
   ponnokhoj config check               validate and print the configuration
   ponnokhoj estimate eval [flags]      backtest the price estimator
@@ -57,6 +59,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = cmdMigrate(ctx, args[1:], stdout)
 	case "seed":
 		err = cmdSeed(ctx, args[1:], stdout)
+	case "admin":
+		err = cmdAdmin(ctx, args[1:], os.Stdin, stdout)
 	case "healthcheck":
 		err = cmdHealthcheck(ctx, args[1:], stdout)
 	case "config":
@@ -78,8 +82,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// databaseURL reads DATABASE_URL for the commands that need nothing else.
+// databaseURL reads the connection string for the commands that need nothing
+// else. They prefer a direct connection: migrations take a session lock,
+// which a transaction-mode pooler cannot hold.
 func databaseURL() (string, error) {
+	if v := os.Getenv("DATABASE_URL_UNPOOLED"); v != "" {
+		return v, nil
+	}
 	v := os.Getenv("DATABASE_URL")
 	if v == "" {
 		return "", errors.New("DATABASE_URL is required")

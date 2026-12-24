@@ -80,22 +80,29 @@ func TestMigrationsUpDownUp(t *testing.T) {
 	if err != nil || len(res) != 1 || res[0].Version != want {
 		t.Fatalf("down one: %+v, %v", res, err)
 	}
-	if tableExists(t, st, "product_source_urls") || !tableExists(t, st, "estimates") {
-		t.Error("down one step (00004) removed the wrong tables")
+	if tableExists(t, st, "worker_leases") || tableExists(t, st, "rate_counters") || !tableExists(t, st, "product_source_urls") {
+		t.Error("down one step (00005) removed the wrong tables")
 	}
-	// Two steps: 00003 resets the trigram operator cost.
+	// Two steps: the product pages go.
 	if res, err := migrations.Down(ctx, dbURL, false); err != nil || len(res) != 1 || res[0].Version != want-1 {
 		t.Fatalf("down two: %+v, %v", res, err)
+	}
+	if tableExists(t, st, "product_source_urls") || !tableExists(t, st, "estimates") {
+		t.Error("down two steps (00004) removed the wrong tables")
+	}
+	// Three steps: 00003 resets the trigram operator cost.
+	if res, err := migrations.Down(ctx, dbURL, false); err != nil || len(res) != 1 || res[0].Version != want-2 {
+		t.Fatalf("down three: %+v, %v", res, err)
 	}
 	if applied, err := st.TrigramCostApplied(ctx); err != nil || applied {
 		t.Errorf("down 00003 left the trigram operator cost in place (applied=%v, err=%v)", applied, err)
 	}
-	// Three steps: the online/estimate tables go, the core stays.
-	if res, err := migrations.Down(ctx, dbURL, false); err != nil || len(res) != 1 || res[0].Version != want-2 {
-		t.Fatalf("down three: %+v, %v", res, err)
+	// Four steps: the online/estimate tables go, the core stays.
+	if res, err := migrations.Down(ctx, dbURL, false); err != nil || len(res) != 1 || res[0].Version != want-3 {
+		t.Fatalf("down four: %+v, %v", res, err)
 	}
 	if tableExists(t, st, "estimates") || !tableExists(t, st, "shops") {
-		t.Error("down three steps removed the wrong tables")
+		t.Error("down four steps removed the wrong tables")
 	}
 	// All the way down: no application or River tables remain.
 	if _, err := migrations.Down(ctx, dbURL, true); err != nil {

@@ -1,6 +1,6 @@
 # JSON API (`/api/v1`)
 
-Read-only except for requesting an estimate. No authentication. All responses are JSON (`application/json; charset=utf-8`). Prices are always returned both as integer **poisha** (1 taka = 100 poisha) and as a decimal string in taka:
+Read-only except for requesting an estimate. No authentication. On a serverless deployment ([vercel.md](vercel.md)) `GET /estimates` for a pending estimate waits for the result, which can take as long as the model does; set the client's timeout accordingly. All responses are JSON (`application/json; charset=utf-8`). Prices are always returned both as integer **poisha** (1 taka = 100 poisha) and as a decimal string in taka:
 
 ```json
 "price": { "poisha": 43800, "bdt": "438.00" }

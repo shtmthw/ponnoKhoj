@@ -169,11 +169,11 @@ METRICS_ADDR=:9091 go run ./cmd/ponnokhoj worker   # online price refreshes and 
 
 The worker needs its own `METRICS_ADDR`: both processes serve Prometheus metrics on `:9090` by default, and the second one to
 start would stop with "address already in use". Without the worker, search still works, but online prices and estimates never
-arrive.
+arrive (unless you set `SERVERLESS=true`, which makes the web server do that work itself).
 
 **5. Try it.** Open <http://localhost:8080> and click one of the example searches. To see the shop owner and admin pages,
-sign in at <http://localhost:8080/vendor/login> as `vendor@ponnokhoj.test` or `admin@ponnokhoj.test` with the passwords you
-set in step 2.
+sign in at <http://localhost:8080/vendor/login> as `vendor@ponnokhoj.test`, or at <http://localhost:8080/admin/login> as
+`admin@ponnokhoj.test`, with the passwords you set in step 2.
 
 With the example settings, online prices come from a built-in fictional shop served by ponnoKhoj itself under `/demo-shop/`,
 and estimates are statistical, so nothing leaves your machine. To use the real shops and an AI model, change these in
@@ -206,6 +206,9 @@ Real shops are read one page every 5 seconds per shop, so their prices fill in g
 | **Docker Compose** | `make dev-up` / `make dev-down` | The whole stack in containers on <http://localhost:8080>, with the demo shop and no AI. Builds the image and generates random secrets and demo passwords into `deploy/compose/.env`. Needs Go and Docker with Buildx and Compose. |
 | **Local Kubernetes** | `make kind-up` / `make kind-down` | The production setup on [kind](https://kind.sigs.k8s.io) (CloudNativePG, cert-manager, Envoy Gateway) on <http://localhost:8088>, with the real shops and AI estimates through OpenRouter. Put your key in the generated `deploy/k8s/overlays/dev/.env.dev` as `LLM_API_KEY`, then `make deploy-dev`. Needs `kind` and `kubectl`. `KIND_OVERLAY=ci` runs the offline variant CI uses. |
 | **Docker image** | `docker.io/matthew552/ponnokhoj` | linux/amd64 and linux/arm64. `main` is the newest build of `main`; pin `sha-<commit>`. Point it at PostgreSQL with PostGIS and pg_trgm, run `migrate up` and `seed` once (and `seed` again after each upgrade), then `serve` and `worker`. |
+
+**Deploy to Vercel** (the free plan is enough) with a PostgreSQL database such as Neon: [docs/vercel.md](docs/vercel.md) walks
+through it.
 
 On Linux with Docker Desktop, start the engine first with `systemctl --user start docker-desktop`. The [runbook](docs/runbook.md)
 covers the kind cluster, deploys, rollbacks and restores.
@@ -249,6 +252,7 @@ The pinned dev tools (sqlc, golangci-lint, kustomize, kubeconform, govulncheck) 
 | [docs/estimation.md](docs/estimation.md) | How the AI estimate gathers evidence, validates the model and is backtested |
 | [docs/sources.md](docs/sources.md) | Each online shop, how it's read, and its compliance decision |
 | [docs/data-sources.md](docs/data-sources.md) | Where the area data comes from, and its known gaps |
+| [docs/vercel.md](docs/vercel.md) | Deploying on Vercel, and how the site runs there without a worker |
 | [docs/runbook.md](docs/runbook.md) | Operating it: kind, deploys, rollbacks, restores, secrets |
 | [docs/adr/](docs/adr/README.md) | Architecture decision records |
 | [PRODUCT.md](PRODUCT.md) · [DESIGN.md](DESIGN.md) | The product brief and the design system |

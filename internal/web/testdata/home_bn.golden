@@ -15,7 +15,8 @@
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
 <script src="/static/app.HASH.js" defer></script>
 </head>
-<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css">
+<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css"
+  data-msg-failed="কাজটি হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।" data-msg-limited="অনেক বেশি অনুরোধ এসেছে। একটু অপেক্ষা করে আবার চেষ্টা করুন।" data-msg-close="বন্ধ করুন">
 <a class="skip" href="#main">মূল অংশে যান</a>
 <header class="site-header">
   <div class="wrap header-row">
@@ -91,7 +92,7 @@
 
   <div class="where-panel" data-where="point">
     <div class="point-head">
-      <button class="btn secondary small" type="button" data-geolocate="picker" data-failed-text="আপনার অবস্থান পাওয়া যায়নি" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>আমার অবস্থান ব্যবহার করুন</span></button>
+      <button class="btn secondary small" type="button" data-geolocate="picker" data-failed-text="আপনার অবস্থান পাওয়া যায়নি" data-busy-text="অবস্থান খোঁজা হচ্ছে…" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>আমার অবস্থান ব্যবহার করুন</span></button>
       <p class="hint">মানচিত্রে চাপ দিয়ে পিন বসান, অথবা ডিভাইসের অবস্থান ব্যবহার করুন। শুধু মোটামুটি (~১ কিমি) এলাকা সংরক্ষণ করা হয়।</p>
     </div>
     <div id="picker" class="map picker" data-map data-lat="22.335109" data-lng="91.834073" data-zoom="12" data-lat-input="lat" data-lng-input="lng" data-where-input="where-point" role="application" aria-label="খোঁজার অবস্থান বাছাইয়ের মানচিত্র"></div>

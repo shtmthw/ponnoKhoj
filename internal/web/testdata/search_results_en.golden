@@ -15,7 +15,8 @@
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
 <script src="/static/app.HASH.js" defer></script>
 </head>
-<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css">
+<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css"
+  data-msg-failed="That did not go through. Check your connection and try again." data-msg-limited="Too many requests. Please wait a moment and try again." data-msg-close="Close">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap header-row">
@@ -88,7 +89,7 @@
 
   <div class="where-panel" data-where="point">
     <div class="point-head">
-      <button class="btn secondary small" type="button" data-geolocate="picker" data-failed-text="Could not get your location" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>Use my location</span></button>
+      <button class="btn secondary small" type="button" data-geolocate="picker" data-failed-text="Could not get your location" data-busy-text="Finding you…" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>Use my location</span></button>
       <p class="hint">Tap the map to drop a pin, or use your device&#39;s location. Only a rounded (~1 km) area is ever stored.</p>
     </div>
     <div id="picker" class="map picker" data-map data-lat="22.335109" data-lng="91.834073" data-zoom="12" data-lat-input="lat" data-lng-input="lng" data-where-input="where-point" role="application" aria-label="Map for choosing a search location"></div>
@@ -135,7 +136,7 @@
         
           <div class="matches">
             <p class="matches-label" id="cands">Showing prices for the best match. Other matches:</p>
-            <ul class="chips" aria-labelledby="cands">
+            <ul class="chips chips-row" aria-labelledby="cands">
               <li><a href="/search?product=1" aria-current="true">Miniket Rice 5 kg</a></li><li><a href="/search?product=2">Miniket Rice 1 kg</a></li>
             </ul>
           </div>
@@ -177,7 +178,7 @@
 
 <a class="cell src-estimate" href="#estimate" id="board-estimate">
   <span class="cell-head"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 17h18"/><path d="M7 17v-4"/><path d="M17 17v-4"/><path d="M7 13h10"/><path d="M12 9.5V5"/><circle cx="12" cy="11" r="1.6"/></svg>AI price estimate</span>
-  <span class="cell-value price">৳389–৳428</span>
+  <span class="cell-value price"><span>৳389–</span><wbr><span>৳428</span></span>
     <span class="cell-sub">Medium confidence</span>
   
 </a>
@@ -269,7 +270,7 @@
       
 
 <section id="online" class="panel" aria-labelledby="online-h" aria-live="polite"
-  hx-get="/online?back=%2Fsearch%3Flat%3D22.335109%26lng%3D91.834073%26mode%3Dall%26q%3Dminiket%2Brice%2B5kg%26radius%3D3000%26where%3Dpoint&amp;n=1&amp;product=1" hx-trigger="every 3s" hx-swap="outerHTML">
+  hx-get="/online?back=%2Fsearch%3Flat%3D22.335109%26lng%3D91.834073%26mode%3Dall%26q%3Dminiket%2Brice%2B5kg%26radius%3D3000%26where%3Dpoint&amp;n=1&amp;product=1" hx-trigger="every 3s" hx-sync="this:drop" hx-swap="outerHTML">
   <div class="panel-head">
     <h2 id="online-h"><span class="h-ico src-online"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5c-2.4-2.3-3.5-5.2-3.5-8.5s1.1-6.2 3.5-8.5Z"/></svg></span>Online prices</h2>
     <span class="panel-count">1 offer</span>
@@ -321,7 +322,7 @@
   
     <div class="est-result">
       <div class="est-figure">
-        <p class="range">৳389 – ৳428</p>
+        <p class="range"><span>৳389 –</span> <span>৳428</span></p>
         <div class="range-track" aria-hidden="true"><span class="range-dot" data-pos="41"></span></div>
         <div class="range-ends" aria-hidden="true"><span>low</span><span>high</span></div>
       </div>

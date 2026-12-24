@@ -24,6 +24,12 @@ type Config struct {
 	DatabaseURL string
 	DBMaxConns  int
 
+	// Serverless is true on hosts that run the web process only while it is
+	// answering requests: there is no worker process, so requests that wait
+	// for background work do that work themselves (see jobs.Runner).
+	Serverless bool
+	CronSecret string
+
 	LogLevel  string
 	LogFormat string
 
@@ -32,8 +38,12 @@ type Config struct {
 
 	AppSecret      string
 	TrustedProxies []netip.Prefix
+	ClientIPHeader string
 	CookieSecure   bool
 	SessionTTL     time.Duration
+	// AdminSessionTTL is shorter: an admin session can change what every
+	// shopper sees.
+	AdminSessionTTL time.Duration
 
 	AutoVerifyShops     bool
 	ReportHideThreshold int
@@ -90,10 +100,11 @@ type Var struct {
 // Vars lists every environment variable ponnoKhoj reads, in display order.
 var Vars = []Var{
 	{Name: "PONNOKHOJ_ENV", Default: "dev", Description: "`dev` or `prod`. `prod` turns on HSTS and defaults logs to JSON."},
-	{Name: "HTTP_ADDR", Default: ":8080", Description: "Listen address for the web UI and JSON API."},
-	{Name: "METRICS_ADDR", Default: ":9090", Description: "Listen address for Prometheus `/metrics` (never routed through the Gateway)."},
+	{Name: "HTTP_ADDR", Default: ":8080", Description: "Listen address for the web UI and JSON API. When unset, a host-provided `PORT` is honoured."},
+	{Name: "METRICS_ADDR", Default: ":9090", Description: "Listen address for Prometheus `/metrics` (never routed through the Gateway). `off` disables the listener of the web process."},
 	{Name: "PUBLIC_BASE_URL", Default: "http://localhost:8080", Description: "Public origin of the site; used in the fetch client's User-Agent contact URL."},
 	{Name: "DATABASE_URL", Required: true, Secret: true, Description: "PostgreSQL connection string (PostGIS and pg_trgm required)."},
+	{Name: "DATABASE_URL_UNPOOLED", Default: "", Secret: true, Description: "Direct (not PgBouncer-pooled) connection string. `migrate`, `seed` and `admin` use it instead of `DATABASE_URL` when set."},
 	{Name: "DB_MAX_CONNS", Default: "10", Description: "Maximum connections in the pool."},
 	{Name: "LOG_LEVEL", Default: "info", Description: "`debug`, `info`, `warn` or `error`."},
 	{Name: "LOG_FORMAT", Default: "", Description: "`json` or `text`. Defaults to `json` in prod and `text` in dev."},
@@ -101,8 +112,10 @@ var Vars = []Var{
 	{Name: "SHUTDOWN_TIMEOUT", Default: "20s", Description: "Deadline for in-flight requests and jobs to finish after the drain delay."},
 	{Name: "APP_SECRET", Required: true, Secret: true, Description: "At least 32 characters. Keys the hash that anonymizes report submitters."},
 	{Name: "TRUSTED_PROXIES", Default: "", Description: "Comma-separated CIDRs whose `X-Forwarded-For` is honored. Empty trusts nobody."},
+	{Name: "CLIENT_IP_HEADER", Default: "", Description: "Header that carries the client address, e.g. `X-Real-Ip`. Only set it behind a host that always overwrites that header (Vercel does); otherwise anyone can forge their address."},
 	{Name: "COOKIE_SECURE", Default: "true", Description: "Set the `Secure` flag on the session cookie. Only disable for plain-HTTP local development."},
-	{Name: "SESSION_TTL", Default: "168h", Description: "Lifetime of a vendor/admin session."},
+	{Name: "SESSION_TTL", Default: "168h", Description: "Lifetime of a shop owner's session."},
+	{Name: "ADMIN_SESSION_TTL", Default: "12h", Description: "Lifetime of an admin session."},
 	{Name: "AUTO_VERIFY_SHOPS", Default: "false", Description: "Mark new shops verified without admin review (development only)."},
 	{Name: "REPORT_HIDE_THRESHOLD", Default: "3", Description: "Distinct open reports that auto-hide a listing or shop pending review."},
 	{Name: "SEARCH_DEFAULT_RADIUS_M", Default: "3000", Description: "Local search radius when none is given, in meters."},
@@ -135,12 +148,56 @@ var Vars = []Var{
 	{Name: "LLM_MAX_TOKENS", Default: "1024", Description: "Completion token cap per LLM call."},
 	{Name: "OTEL_TRACING_ENABLED", Default: "false", Description: "Export OpenTelemetry traces over OTLP/HTTP (configure the exporter with the standard `OTEL_EXPORTER_OTLP_*` variables)."},
 	{Name: "WORKER_CONCURRENCY", Default: "5", Description: "Jobs the worker runs at once."},
+	{Name: "SERVERLESS", Default: "false", Description: "Run without a worker process: requests that wait for online prices or an estimate do that work themselves, and rate limits are shared through Postgres. On by default on Vercel (see docs/vercel.md)."},
+	{Name: "CRON_SECRET", Default: "", Secret: true, Description: "At least 16 characters. Turns on `GET /internal/cron` (housekeeping for serverless hosts) for callers that send it as a bearer token."},
 	{Name: "SEED_ADMIN_PASSWORD", Default: "", Secret: true, Description: "Password for the demo admin account. Read only by `ponnokhoj seed --demo`."},
 	{Name: "SEED_VENDOR_PASSWORD", Default: "", Secret: true, Description: "Password for the demo vendor accounts. Read only by `ponnokhoj seed --demo`."},
 }
 
 // LookupFunc matches os.LookupEnv.
 type LookupFunc func(string) (string, bool)
+
+// MaxServerlessLLMTimeout leaves room, within Vercel's 300 s request limit,
+// for gathering evidence, saving the estimate and answering.
+const MaxServerlessLLMTimeout = 200 * time.Second
+
+// withHostDefaults fills variables the operator left unset from what the
+// host tells its processes. PORT is honoured everywhere. On Vercel (which
+// sets VERCEL=1) the defaults become the ones that work there: production
+// mode, no worker process, no second listener, and the client address from
+// the header Vercel's proxy always overwrites. A variable the operator did
+// set always wins.
+func withHostDefaults(lookup LookupFunc) LookupFunc {
+	get := func(name string) string {
+		v, _ := lookup(name)
+		return strings.TrimSpace(v)
+	}
+	defaults := map[string]string{}
+	if port := get("PORT"); port != "" {
+		defaults["HTTP_ADDR"] = ":" + port
+	}
+	if get("VERCEL") == "1" {
+		defaults["PONNOKHOJ_ENV"] = "prod"
+		defaults["SERVERLESS"] = "true"
+		defaults["METRICS_ADDR"] = "off"
+		defaults["CLIENT_IP_HEADER"] = "X-Real-Ip"
+		// Instances are small and many; the pooler multiplexes them.
+		defaults["DB_MAX_CONNS"] = "5"
+		defaults["SHUTDOWN_DRAIN_DELAY"] = "0s"
+		if host := get("VERCEL_PROJECT_PRODUCTION_URL"); host != "" {
+			defaults["PUBLIC_BASE_URL"] = "https://" + host
+		}
+	}
+	return func(name string) (string, bool) {
+		if v, ok := lookup(name); ok && strings.TrimSpace(v) != "" {
+			return v, true
+		}
+		if v, ok := defaults[name]; ok {
+			return v, true
+		}
+		return lookup(name)
+	}
+}
 
 type parser struct {
 	lookup LookupFunc
@@ -244,6 +301,7 @@ func (p *parser) httpURL(name string, allowEmpty bool) string {
 // Load parses and validates the configuration. All problems are reported
 // together in one error.
 func Load(lookup LookupFunc) (Config, error) {
+	lookup = withHostDefaults(lookup)
 	p := &parser{lookup: lookup}
 	c := Config{
 		Env:           p.oneOf("PONNOKHOJ_ENV", "dev", "prod"),
@@ -260,6 +318,11 @@ func Load(lookup LookupFunc) (Config, error) {
 		AppSecret:    p.str("APP_SECRET"),
 		CookieSecure: p.boolean("COOKIE_SECURE"),
 		SessionTTL:   p.duration("SESSION_TTL", 5*time.Minute, 90*24*time.Hour),
+
+		AdminSessionTTL: p.duration("ADMIN_SESSION_TTL", 5*time.Minute, 7*24*time.Hour),
+		ClientIPHeader:  p.str("CLIENT_IP_HEADER"),
+		Serverless:      p.boolean("SERVERLESS"),
+		CronSecret:      p.str("CRON_SECRET"),
 
 		AutoVerifyShops:     p.boolean("AUTO_VERIFY_SHOPS"),
 		ReportHideThreshold: p.integer("REPORT_HIDE_THRESHOLD", 1, 1000),
@@ -323,6 +386,12 @@ func Load(lookup LookupFunc) (Config, error) {
 
 	if c.AppSecret != "" && len(c.AppSecret) < 32 {
 		p.fail("APP_SECRET", "must be at least 32 characters")
+	}
+	if c.CronSecret != "" && len(c.CronSecret) < 16 {
+		p.fail("CRON_SECRET", "must be at least 16 characters")
+	}
+	if c.Serverless && c.LLMEnabled && c.LLMTimeout > MaxServerlessLLMTimeout {
+		p.fail("LLM_TIMEOUT", fmt.Sprintf("must not exceed %s when SERVERLESS (the host stops a request after 300s)", MaxServerlessLLMTimeout))
 	}
 	if c.SearchDefaultRadiusM > c.SearchMaxRadiusM {
 		p.fail("SEARCH_DEFAULT_RADIUS_M", "must not exceed SEARCH_MAX_RADIUS_M")
@@ -389,6 +458,7 @@ func (c Config) SourceEnabled(id string) bool {
 // Redacted returns name=value pairs of the effective configuration with
 // secrets replaced, for `ponnokhoj config check`.
 func (c Config) Redacted(lookup LookupFunc) []string {
+	lookup = withHostDefaults(lookup)
 	out := make([]string, 0, len(Vars))
 	for _, v := range Vars {
 		val, ok := lookup(v.Name)

@@ -51,6 +51,13 @@ func (p Point) Valid() bool {
 		p.Lat >= -90 && p.Lat <= 90 && p.Lng >= -180 && p.Lng <= 180
 }
 
+// InBangladesh reports whether p lies in the box around Bangladesh. It is
+// meant to catch a swapped latitude and longitude or a stray tap, not to
+// trace the border.
+func (p Point) InBangladesh() bool {
+	return p.Lat >= 20.3 && p.Lat <= 26.8 && p.Lng >= 87.9 && p.Lng <= 92.8
+}
+
 // CellPrecision is the geohash precision used to coarsen shopper locations:
 // 6 characters is a cell of roughly 1.2 km x 0.6 km. Exact shopper
 // coordinates are never persisted or logged; only this cell is.

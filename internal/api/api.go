@@ -517,7 +517,13 @@ func (s *Server) estimate(w http.ResponseWriter, r *http.Request, productID int6
 		s.fail(w, r, err)
 		return
 	}
-	res, err := s.d.Finder.Estimate(r.Context(), productID, resolved, radius, start)
+	// POST answers at once with "pending"; GET waits for the result where
+	// there is no worker process to produce it.
+	lookup := s.d.Finder.EstimateSettled
+	if start {
+		lookup = s.d.Finder.Estimate
+	}
+	res, err := lookup(r.Context(), productID, resolved, radius, start)
 	if err != nil {
 		s.fail(w, r, err)
 		return

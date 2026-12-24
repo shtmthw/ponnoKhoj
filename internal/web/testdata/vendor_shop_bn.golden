@@ -15,7 +15,8 @@
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
 <script src="/static/app.HASH.js" defer></script>
 </head>
-<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css">
+<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css"
+  data-msg-failed="কাজটি হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।" data-msg-limited="অনেক বেশি অনুরোধ এসেছে। একটু অপেক্ষা করে আবার চেষ্টা করুন।" data-msg-close="বন্ধ করুন">
 <a class="skip" href="#main">মূল অংশে যান</a>
 <header class="site-header has-user">
   <div class="wrap header-row">
@@ -25,7 +26,7 @@
       
         <a href="/vendor"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg><span>আমার দোকান</span></a>
         <a href="/admin"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>অ্যাডমিন</span></a>
-        <form class="inline" method="post" action="/vendor/logout"><button class="linklike" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg><span>লগ আউট</span></button></form>
+        <form class="inline" method="post" action="/admin/logout"><button class="linklike" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg><span>লগ আউট</span></button></form>
       
     </nav>
     <a class="lang" href="/lang?set=en&amp;next=%2fsearch%3fq%3drice" hreflang="en" lang="en"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h9"/><path d="M8.5 3v2c0 4-2 7-5 8.5"/><path d="M6 9c1 2 3 3.5 5.5 4"/><path d="m12 21 4-9 4 9"/><path d="M13.5 18h5"/></svg><span>English</span></a>
@@ -55,7 +56,7 @@
   
   <p>৩টি দাম সংরক্ষিত হয়েছে। এর মধ্যে ১টি অস্বাভাবিক মনে হওয়ায় যাচাইয়ের জন্য চিহ্নিত।</p>
   
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="bulk-errors">
     <thead><tr><th scope="col">লাইন</th><th scope="col">সমস্যা</th><th scope="col">মান</th></tr></thead>
     <tbody><tr><td>৪</td><td>দাম পড়া যায়নি</td><td>free</td></tr></tbody>
   </table></div>

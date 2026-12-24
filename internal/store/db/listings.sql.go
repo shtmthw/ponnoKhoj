@@ -102,7 +102,7 @@ func (q *Queries) CountLocalListings(ctx context.Context, arg CountLocalListings
 
 const deleteListing = `-- name: DeleteListing :execrows
 DELETE FROM listings l USING shops s
-WHERE l.id = $1 AND s.id = l.shop_id AND s.owner_id = $2
+WHERE l.id = $1 AND s.id = l.shop_id AND s.owner_id = $2 AND NOT l.auto_hidden
 `
 
 type DeleteListingParams struct {
@@ -110,6 +110,8 @@ type DeleteListingParams struct {
 	OwnerID int64
 }
 
+// A listing hidden by moderation stays: deleting it would drop its reports,
+// and adding the product again would put the same price straight back.
 func (q *Queries) DeleteListing(ctx context.Context, arg DeleteListingParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteListing, arg.ID, arg.OwnerID)
 	if err != nil {
@@ -160,7 +162,7 @@ func (q *Queries) GetListing(ctx context.Context, id int64) (GetListingRow, erro
 }
 
 const getListingByShopProduct = `-- name: GetListingByShopProduct :one
-SELECT id, price_poisha FROM listings WHERE shop_id = $1 AND product_id = $2
+SELECT id, price_poisha, auto_hidden, anomaly_flagged, anomaly_reviewed_at FROM listings WHERE shop_id = $1 AND product_id = $2
 `
 
 type GetListingByShopProductParams struct {
@@ -169,14 +171,23 @@ type GetListingByShopProductParams struct {
 }
 
 type GetListingByShopProductRow struct {
-	ID          int64
-	PricePoisha int64
+	ID                int64
+	PricePoisha       int64
+	AutoHidden        bool
+	AnomalyFlagged    bool
+	AnomalyReviewedAt *time.Time
 }
 
 func (q *Queries) GetListingByShopProduct(ctx context.Context, arg GetListingByShopProductParams) (GetListingByShopProductRow, error) {
 	row := q.db.QueryRow(ctx, getListingByShopProduct, arg.ShopID, arg.ProductID)
 	var i GetListingByShopProductRow
-	err := row.Scan(&i.ID, &i.PricePoisha)
+	err := row.Scan(
+		&i.ID,
+		&i.PricePoisha,
+		&i.AutoHidden,
+		&i.AnomalyFlagged,
+		&i.AnomalyReviewedAt,
+	)
 	return i, err
 }
 
@@ -207,7 +218,7 @@ func (q *Queries) InsertPriceHistory(ctx context.Context, arg InsertPriceHistory
 }
 
 const listFlaggedListings = `-- name: ListFlaggedListings :many
-SELECT l.id, l.price_poisha, l.updated_at, l.shop_id, s.name AS shop_name,
+SELECT l.id, l.price_poisha, l.updated_at, l.shop_id, l.auto_hidden, s.name AS shop_name,
        p.id AS product_id, p.name_en, p.name_bn
 FROM listings l
 JOIN shops s ON s.id = l.shop_id
@@ -222,6 +233,7 @@ type ListFlaggedListingsRow struct {
 	PricePoisha int64
 	UpdatedAt   time.Time
 	ShopID      int64
+	AutoHidden  bool
 	ShopName    string
 	ProductID   int64
 	NameEn      string
@@ -242,6 +254,7 @@ func (q *Queries) ListFlaggedListings(ctx context.Context, maxResults int32) ([]
 			&i.PricePoisha,
 			&i.UpdatedAt,
 			&i.ShopID,
+			&i.AutoHidden,
 			&i.ShopName,
 			&i.ProductID,
 			&i.NameEn,
@@ -528,9 +541,11 @@ func (q *Queries) NearestListings(ctx context.Context, arg NearestListingsParams
 }
 
 const reviewListingAnomaly = `-- name: ReviewListingAnomaly :execrows
-UPDATE listings
-SET anomaly_flagged = false, anomaly_reviewed_at = now(), auto_hidden = (auto_hidden OR $1::boolean)
-WHERE id = $2 AND anomaly_flagged
+UPDATE listings l
+SET anomaly_flagged = false, anomaly_reviewed_at = now(),
+    auto_hidden = $1::boolean OR (l.auto_hidden AND EXISTS (
+        SELECT 1 FROM reports r WHERE r.listing_id = l.id AND r.status = 'open'))
+WHERE l.id = $2 AND l.anomaly_flagged
 `
 
 type ReviewListingAnomalyParams struct {
@@ -538,7 +553,9 @@ type ReviewListingAnomalyParams struct {
 	ID   int64
 }
 
-// Approving clears the flag; rejecting hides the listing.
+// Rejecting hides the listing. Approving clears the flag and shows the
+// listing again if it was hidden, unless shoppers' reports on it are still
+// open: those are decided in their own queue.
 func (q *Queries) ReviewListingAnomaly(ctx context.Context, arg ReviewListingAnomalyParams) (int64, error) {
 	result, err := q.db.Exec(ctx, reviewListingAnomaly, arg.Hide, arg.ID)
 	if err != nil {

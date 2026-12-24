@@ -20,7 +20,19 @@ Namespace: `ponnokhoj`.
 
 On Linux with Docker Desktop, the engine must be running first: `systemctl --user start docker-desktop`. Add `enable` to start it at login. The app is at http://localhost:8088 (https://localhost:8443 with a self-signed certificate). Demo logins are `admin@ponnokhoj.test` and `vendor@ponnokhoj.test`; their passwords are in `deploy/k8s/overlays/dev/.env.dev`.
 
+## Admin accounts
+
+Nobody can become an admin through the site. Create one, or reset an admin's password (which also signs them out everywhere), with database access:
+
+```sh
+DATABASE_URL=… ponnokhoj admin create --email you@example.com   # asks for the password; also reads it from standard input
+```
+
+Admins sign in at `/admin/login`, shop owners at `/vendor/login`. Sessions last `ADMIN_SESSION_TTL` and `SESSION_TTL`.
+
 ## Deploy
+
+On Vercel, follow [vercel.md](vercel.md). The rest of this page is about Kubernetes.
 
 `devctl deploy` (behind `make deploy-dev` and `make deploy-prod`) runs three phases:
 

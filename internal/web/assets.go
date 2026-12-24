@@ -97,10 +97,12 @@ func (a *Assets) Path(name string) string {
 // ServeHTTP serves /static/<path>.
 func (a *Assets) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimPrefix(r.URL.Path, "/static/")
-	cache := "public, max-age=3600"
+	// s-maxage is for a CDN in front (Vercel drops its copy on each deploy):
+	// it answers for the file, and the server is not woken for it.
+	cache := "public, max-age=3600, s-maxage=86400"
 	if logical, ok := a.plain[name]; ok {
 		name = logical
-		cache = "public, max-age=31536000, immutable"
+		cache = "public, max-age=31536000, s-maxage=31536000, immutable"
 	} else if _, ok := a.hashed[name]; !ok {
 		http.NotFound(w, r)
 		return

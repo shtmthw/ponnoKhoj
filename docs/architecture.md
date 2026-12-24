@@ -16,6 +16,7 @@
 - **One binary**, `ponnokhoj`, runs as two Deployments from the same image: `serve` (2+ replicas in prod, HPA on CPU) and `worker`. A Job runs `migrate up` and `seed` before each rollout. See [ADR 0001](adr/0001-modular-monolith.md).
 - **PostgreSQL is the only stateful dependency.** It holds the domain data, sessions, the audit log, cached online offers, cached estimates and the River job queue.
 - **Searches never wait on the network.** Online offers are served from cache, and a refresh job is queued when they are older than `OFFER_CACHE_TTL` (stale-while-revalidate). Estimates are async jobs that the page polls.
+- **On Vercel there is no worker.** The request that polls for a result runs the job (`jobs.Runner`). See [vercel.md](vercel.md) and [ADR 0019](adr/0019-serverless-on-vercel.md).
 
 ## Packages (`internal/`)
 
@@ -32,7 +33,7 @@
 | `matching` | Title-to-product confidence (brand, model, size, variant conflicts) |
 | `estimate` | Evidence gathering, baseline, LLM agent, validation, eval harness |
 | `llm` | OpenAI-compatible chat client with tools; recorded fake for tests |
-| `jobs` | River workers: `refresh_offers`, `estimate`, periodic `maintenance` |
+| `jobs` | River workers: `refresh_offers`, `estimate`, periodic `maintenance`; `Runner` works the same queues inside requests on serverless hosts |
 | `vendor`, `moderation`, `auth` | Shops, listings, CSV upload, proposals; reports, anomaly flags, audit; sessions and Argon2id passwords |
 | `web`, `api` | HTML pages (html/template, HTMX, Leaflet) and the JSON API |
 | `httpx` | Router, middleware (security headers, CSP, cross-origin protection, request IDs, logging), rate limits, graceful server |

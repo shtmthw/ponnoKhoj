@@ -152,3 +152,22 @@ func TestFakeClient(t *testing.T) {
 		t.Error("non-JSON recording accepted")
 	}
 }
+
+// A reasoning model can spend its whole allowance thinking: the endpoint
+// then answers 200 with no content, which must not look like a bad answer.
+func TestTruncatedAnswer(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]error{
+		`{"choices":[{"finish_reason":"length","message":{"role":"assistant","content":""}}]}`:       ErrTruncated,
+		`{"choices":[{"finish_reason":"length","message":{"role":"assistant","content":null}}]}`:     ErrTruncated,
+		`{"choices":[{"finish_reason":"length","message":{"role":"assistant","content":"{\"a\""}}]}`: nil, // cut short: validation asks again
+		`{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":""}}]}`:         nil,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, body) }))
+		_, err := NewHTTPClient(srv.URL, "").Chat(context.Background(), Request{Model: "m"})
+		srv.Close()
+		if !errors.Is(err, want) {
+			t.Errorf("%s: err = %v, want %v", body, err, want)
+		}
+	}
+}

@@ -650,10 +650,10 @@ func TestHTMLFlowEndToEnd(t *testing.T) {
 		t.Errorf("vendor verifying a shop = %d, want 403", code)
 	}
 	// The admin logs in, sees the queue and verifies the shop.
-	if code, body, _ := adminB.post("/vendor/login", url.Values{"email": {"admin@example.test"}, "password": {"wrong password"}}); code != http.StatusUnauthorized || !strings.Contains(body, "Wrong email or password.") {
+	if code, body, _ := adminB.post("/admin/login", url.Values{"email": {"admin@example.test"}, "password": {"wrong password"}}); code != http.StatusUnauthorized || !strings.Contains(body, "Wrong email or password.") {
 		t.Errorf("bad login = %d", code)
 	}
-	if code, _, hdr := adminB.post("/vendor/login", url.Values{"email": {"admin@example.test"}, "password": {testPassword}, "next": {"/admin"}}); code != http.StatusSeeOther || hdr.Get("Location") != "/admin" {
+	if code, _, hdr := adminB.post("/admin/login", url.Values{"email": {"admin@example.test"}, "password": {testPassword}, "next": {"/admin"}}); code != http.StatusSeeOther || hdr.Get("Location") != "/admin" {
 		t.Fatalf("admin login = %d -> %q", code, hdr.Get("Location"))
 	}
 	if code, body, _ := adminB.get("/admin"); code != 200 || !strings.Contains(body, "Karim General Store") || !strings.Contains(body, "karim@example.test") {

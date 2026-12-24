@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "go",
+  "buildCommand": "bash deploy/vercel/build.sh",
+  "regions": ["sin1"],
+  "schedules": {
+    "housekeeping": {
+      "schedule": "17 * * * *",
+      "path": "/internal/cron",
+      "requestMethod": "GET"
+    }
+  }
+}

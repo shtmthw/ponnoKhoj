@@ -15,7 +15,8 @@
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
 <script src="/static/app.HASH.js" defer></script>
 </head>
-<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css">
+<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css"
+  data-msg-failed="That did not go through. Check your connection and try again." data-msg-limited="Too many requests. Please wait a moment and try again." data-msg-close="Close">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header has-user">
   <div class="wrap header-row">
@@ -25,7 +26,7 @@
       
         <a href="/vendor"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10.5V20h16v-9.5"/><path d="M3 10.5 5 4h14l2 6.5"/><path d="M3 10.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M10 20v-5h4v5"/></svg><span>My shops</span></a>
         <a href="/admin"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 5 6v5.5c0 4.4 3 8 7 9.5 4-1.5 7-5.1 7-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg><span>Admin</span></a>
-        <form class="inline" method="post" action="/vendor/logout"><button class="linklike" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg><span>Log out</span></button></form>
+        <form class="inline" method="post" action="/admin/logout"><button class="linklike" type="submit"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></svg><span>Log out</span></button></form>
       
     </nav>
     <a class="lang" href="/lang?set=bn&amp;next=%2fsearch%3fq%3drice" hreflang="bn" lang="bn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h9"/><path d="M8.5 3v2c0 4-2 7-5 8.5"/><path d="M6 9c1 2 3 3.5 5.5 4"/><path d="m12 21 4-9 4 9"/><path d="M13.5 18h5"/></svg><span>বাংলা</span></a>
@@ -41,7 +42,7 @@
   <a class="stat has-items" href="#pending-h"><b>1</b><span>Shops waiting for verification</span></a>
   <a class="stat has-items" href="#reports-h"><b>1</b><span>Open reports</span></a>
   <a class="stat has-items" href="#proposals-h"><b>1</b><span>Proposed products</span></a>
-  <a class="stat has-items" href="#anomalies-h"><b>1</b><span>Unusual prices</span></a>
+  <a class="stat has-items" href="#anomalies-h"><b>2</b><span>Unusual prices</span></a>
 </nav>
 
 <section class="card" aria-labelledby="pending-h">
@@ -57,10 +58,10 @@
           <span class="small muted">12 Station Road · Kotwali</span><br>
           <span class="tiny muted">submitted 106751 d ago · <a href="https://www.openstreetmap.org/?mlat=0&amp;mlon=0#map=17/0/0" rel="noopener noreferrer" target="_blank">See the pin on the map</a></span></td>
         <td class="full" data-label="Submitted by"><br><span class="small muted">rahim@example.com</span></td>
-        <td class="actions full">
+        <td class="full"><div class="actions">
           <form method="post" action="/admin/shops/3/status"><input type="hidden" name="status" value="verified"><button class="btn small" type="submit">Verify</button></form>
           <details class="confirm"><summary class="small">Suspend</summary><form method="post" action="/admin/shops/3/status"><input type="hidden" name="status" value="suspended"><button class="btn danger solid small" type="submit">Yes, suspend</button></form></details>
-        </td>
+        </div></td>
       </tr>
     
     </tbody>
@@ -68,21 +69,39 @@
   
 </section>
 
+
+<section class="card" aria-labelledby="suspended-h">
+  <h2 id="suspended-h">Suspended shops (1)</h2>
+  <div class="table-scroll"><table class="cards">
+    <thead><tr><th scope="col">Shop</th><th scope="col">Submitted by</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    
+      <tr>
+        <td class="lead"><a href="/shops/9"><strong>Closed Store</strong></a><br><span class="small muted">1 Old Road · Kotwali</span></td>
+        <td class="full" data-label="Submitted by">Karim<br><span class="small muted">karim@example.com</span></td>
+        <td class="end"><div class="actions"><form method="post" action="/admin/shops/9/status"><input type="hidden" name="status" value="verified"><button class="btn secondary small" type="submit">Restore</button></form></div></td>
+      </tr>
+    
+    </tbody>
+  </table></div>
+</section>
+
+
 <section class="card" aria-labelledby="reports-h">
   <h2 id="reports-h">Open reports (1)</h2>
   
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="cards">
     <thead><tr><th scope="col">Target</th><th scope="col">Reason</th><th scope="col">Note</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     
       <tr>
-        <td><a href="/shops/3">Rahim Store</a><br><span class="small">Miniket Rice 5 kg — ৳405</span></td>
-        <td>The price is wrong</td>
-        <td>it was 450 in the shop</td>
-        <td class="actions">
+        <td class="lead full"><a href="/shops/3">Rahim Store</a><br><span class="small">Miniket Rice 5 kg — ৳405</span></td>
+        <td data-label="Reason">The price is wrong</td>
+        <td class="full" data-label="Note">it was 450 in the shop</td>
+        <td class="full"><div class="actions">
           <form method="post" action="/admin/reports/resolve"><input type="hidden" name="target" value="listing"><input type="hidden" name="id" value="11"><input type="hidden" name="uphold" value="1"><button class="btn danger small" type="submit">Uphold</button></form>
           <form method="post" action="/admin/reports/resolve"><input type="hidden" name="target" value="listing"><input type="hidden" name="id" value="11"><input type="hidden" name="uphold" value="0"><button class="btn secondary small" type="submit">Dismiss</button></form>
-        </td>
+        </div></td>
       </tr>
     
     </tbody>
@@ -93,17 +112,17 @@
 <section class="card" aria-labelledby="proposals-h">
   <h2 id="proposals-h">Proposed products (1)</h2>
   
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="cards">
     <thead><tr><th scope="col">Product</th><th scope="col">Category</th><th scope="col">Submitted by</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     
       <tr>
-        <td><strong>Puffed Rice 500 g</strong> / <span lang="bn">মুড়ি ৫০০ গ্রাম</span><br><span class="small muted">  · 500 g</span></td>
-        <td>Rice &amp; Grains</td><td>rahim@example.com</td>
-        <td class="actions">
+        <td class="lead full"><strong>Puffed Rice 500 g</strong> / <span lang="bn">মুড়ি ৫০০ গ্রাম</span><br><span class="small muted">500 g</span></td>
+        <td data-label="Category">Rice &amp; Grains</td><td class="full" data-label="Submitted by">rahim@example.com</td>
+        <td class="full"><div class="actions">
           <form method="post" action="/admin/products/40/review"><input type="hidden" name="approve" value="1"><button class="btn small" type="submit">Approve</button></form>
           <form method="post" action="/admin/products/40/review"><input type="hidden" name="approve" value="0"><button class="btn danger small" type="submit">Reject</button></form>
-        </td>
+        </div></td>
       </tr>
     
     </tbody>
@@ -112,21 +131,31 @@
 </section>
 
 <section class="card" aria-labelledby="anomalies-h">
-  <h2 id="anomalies-h">Unusual prices (1)</h2>
+  <h2 id="anomalies-h">Unusual prices (2)</h2>
   <p class="small muted">Prices more than 3× or less than ⅓ of the local median. They stay visible with a label but are not used for estimates until reviewed.</p>
   
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="cards">
     <thead><tr><th scope="col">Product</th><th scope="col">Shop</th><th scope="col" class="num">Price</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     
       <tr>
-        <td><a href="/search?product=20&amp;mode=all">Potato 1 kg</a></td>
-        <td><a href="/shops/3">Rahim Store</a></td>
-        <td class="num">৳120</td>
-        <td class="actions">
+        <td class="lead"><a href="/search?product=20&amp;mode=all">Potato 1 kg</a></td>
+        <td class="full" data-label="Shop"><a href="/shops/3">Rahim Store</a></td>
+        <td class="num end"><strong>৳120</strong></td>
+        <td class="full"><div class="actions">
           <form method="post" action="/admin/listings/12/anomaly"><input type="hidden" name="hide" value="0"><button class="btn small" type="submit">Price is right</button></form>
           <details class="confirm"><summary class="small">Hide listing</summary><form method="post" action="/admin/listings/12/anomaly"><input type="hidden" name="hide" value="1"><button class="btn danger solid small" type="submit">Yes, hide it</button></form></details>
-        </td>
+        </div></td>
+      </tr>
+    
+      <tr>
+        <td class="lead"><a href="/search?product=21&amp;mode=all">Onion 1 kg</a> <span class="badge hidden">Hidden · price changed</span></td>
+        <td class="full" data-label="Shop"><a href="/shops/3">Rahim Store</a></td>
+        <td class="num end"><strong>৳80</strong></td>
+        <td class="full"><div class="actions">
+          <form method="post" action="/admin/listings/13/anomaly"><input type="hidden" name="hide" value="0"><button class="btn small" type="submit">Price is right</button></form>
+          <details class="confirm"><summary class="small">Hide listing</summary><form method="post" action="/admin/listings/13/anomaly"><input type="hidden" name="hide" value="1"><button class="btn danger solid small" type="submit">Yes, hide it</button></form></details>
+        </div></td>
       </tr>
     
     </tbody>
@@ -152,10 +181,10 @@
   <h2 id="audit-h">Recent activity (audit log)</h2>
   <p class="muted small">The 20 most recent actions, newest first.</p>
   
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="cards">
     <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Target</th></tr></thead>
     <tbody>
-    <tr><td class="small">2026-11-10 12:00</td><td class="small">admin@ponnokhoj.test</td><td>shop_verified</td><td>shop #3</td></tr><tr><td class="small">2026-11-10 12:00</td><td class="small">system</td><td>auto_hide</td><td>listing #11</td></tr>
+    <tr><td class="small full">2026-11-10 12:00</td><td class="small full">admin@ponnokhoj.test</td><td class="lead">shop_verified</td><td class="end">shop #3</td></tr><tr><td class="small full">2026-11-10 12:00</td><td class="small full">system</td><td class="lead">auto_hide</td><td class="end">listing #11</td></tr>
     </tbody>
   </table></div>
 </section>

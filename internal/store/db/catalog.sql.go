@@ -431,8 +431,8 @@ type SearchProductsRow struct {
 }
 
 // Fuzzy match on the ASCII search key and on aliases. "<%" is pg_trgm's
-// word-similarity operator; its threshold is set per connection (see
-// store.Open). The two branches of the UNION are deliberately separate
+// word-similarity operator; run this through store.InSearchTx, which sets its
+// threshold. The two branches of the UNION are deliberately separate
 // statements over one table each, so each can use its own GIN trigram index
 // (an OR across the two tables would force a scan of every product).
 // Ties on word similarity are common (a brand alone matches every product of
@@ -525,6 +525,18 @@ func (q *Queries) SetProductStatus(ctx context.Context, arg SetProductStatusPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setWordSimilarityThreshold = `-- name: SetWordSimilarityThreshold :exec
+SELECT set_config('pg_trgm.word_similarity_threshold', $1::text, true)
+`
+
+// Sets the "<%" threshold for the current transaction only. A per-connection
+// setting would not survive a transaction-mode pooler (PgBouncer, Neon's
+// "-pooler" hosts), which even refuses to connect with one.
+func (q *Queries) SetWordSimilarityThreshold(ctx context.Context, threshold string) error {
+	_, err := q.db.Exec(ctx, setWordSimilarityThreshold, threshold)
+	return err
 }
 
 const upsertCategory = `-- name: UpsertCategory :one

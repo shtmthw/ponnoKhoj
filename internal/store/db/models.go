@@ -148,6 +148,12 @@ type ProductSourceUrl struct {
 	CreatedAt time.Time
 }
 
+type RateCounter struct {
+	Key         string
+	WindowStart time.Time
+	Hits        int32
+}
+
 type Report struct {
 	ID           int64
 	ListingID    *int64
@@ -203,4 +209,10 @@ type User struct {
 	LockedUntil  *time.Time
 	IsDemo       bool
 	CreatedAt    time.Time
+}
+
+type WorkerLease struct {
+	Name      string
+	Holder    string
+	ExpiresAt time.Time
 }

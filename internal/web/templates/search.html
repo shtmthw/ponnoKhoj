@@ -71,7 +71,7 @@
         {{if gt (len $d.ProductLinks) 1}}
           <div class="matches">
             <p class="matches-label" id="cands">{{$L.T "results.candidates"}}</p>
-            <ul class="chips" aria-labelledby="cands">
+            <ul class="chips chips-row" aria-labelledby="cands">
               {{range $d.ProductLinks}}<li><a href="{{.URL}}"{{if .Active}} aria-current="true"{{end}}>{{$L.ProductName .Brand .NameEn .NameBn}}</a></li>{{end}}
             </ul>
           </div>
@@ -264,7 +264,7 @@
 
   <div class="where-panel" data-where="point">
     <div class="point-head">
-      <button class="btn secondary small" type="button" data-geolocate="picker" data-failed-text="{{$L.T "search.geolocate_failed"}}" hidden>{{template "ico" "locate"}}<span>{{$L.T "search.geolocate"}}</span></button>
+      <button class="btn secondary small" type="button" data-geolocate="picker" data-failed-text="{{$L.T "search.geolocate_failed"}}" data-busy-text="{{$L.T "search.geolocating"}}" hidden>{{template "ico" "locate"}}<span>{{$L.T "search.geolocate"}}</span></button>
       <p class="hint">{{$L.T "search.exact_hint"}}</p>
     </div>
     <div id="picker" class="map picker" data-map data-lat="{{$d.MapLat}}" data-lng="{{$d.MapLng}}" data-zoom="{{$d.MapZoom}}" data-lat-input="lat" data-lng-input="lng" data-where-input="where-point" role="application" aria-label="{{$L.T "search.map_label"}}"></div>
@@ -373,7 +373,7 @@
 {{$L := .L}}{{with .Data}}
 <a class="cell src-estimate{{if $.OOB}} is-new{{end}}" href="#estimate" id="board-estimate"{{if $.OOB}} hx-swap-oob="true"{{end}}>
   <span class="cell-head">{{template "ico" "range"}}{{$L.T "estimate.title"}}</span>
-  {{if eq .State "ready"}}<span class="cell-value price">{{$L.Money .View.Low}}–{{$L.Money .View.High}}</span>
+  {{if eq .State "ready"}}<span class="cell-value price"><span>{{$L.Money .View.Low}}–</span><wbr><span>{{$L.Money .View.High}}</span></span>
     <span class="cell-sub">{{$L.T "board.confidence" ($L.T (printf "confidence.%s" .View.Confidence))}}</span>
   {{else if eq .State "pending"}}<span class="cell-value none"><span class="spinner" aria-hidden="true"></span>{{$L.T "board.working"}}</span>
   {{else if eq .State "insufficient_data"}}<span class="cell-value none">{{$L.T "board.no_evidence"}}</span>
@@ -388,7 +388,7 @@
 {{define "online"}}
 {{$L := .L}}{{$vm := .Data}}{{with $vm.Res}}
 <section id="online" class="panel" aria-labelledby="online-h" aria-live="polite"
-  {{if $vm.PollURL}}hx-get="{{$vm.PollURL}}" hx-trigger="every 3s" hx-swap="outerHTML"{{end}}>
+  {{if $vm.PollURL}}hx-get="{{$vm.PollURL}}" hx-trigger="every 3s" hx-sync="this:drop" hx-swap="outerHTML"{{end}}>
   <div class="panel-head">
     <h2 id="online-h"><span class="h-ico src-online">{{template "ico" "globe"}}</span>{{$L.T "online.title"}}</h2>
     {{if .Offers}}<span class="panel-count">{{$L.Count "online.count" (len .Offers)}}</span>{{end}}

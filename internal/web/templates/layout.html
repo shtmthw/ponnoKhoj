@@ -15,7 +15,8 @@
 <script src="{{.Assets.Path "vendor/htmx/htmx.min.js"}}" defer></script>
 <script src="{{.Assets.Path "app.js"}}" defer></script>
 </head>
-<body data-map-tiles="{{.TileURL}}" data-tile-attribution="{{.TileAttribution}}" data-leaflet-js="{{.Assets.Path "vendor/leaflet/leaflet.js"}}" data-leaflet-css="{{.Assets.Path "vendor/leaflet/leaflet.css"}}">
+<body data-map-tiles="{{.TileURL}}" data-tile-attribution="{{.TileAttribution}}" data-leaflet-js="{{.Assets.Path "vendor/leaflet/leaflet.js"}}" data-leaflet-css="{{.Assets.Path "vendor/leaflet/leaflet.css"}}"
+  data-msg-failed="{{.L.T "error.failed_action"}}" data-msg-limited="{{.L.T "error.rate_limited"}}" data-msg-close="{{.L.T "error.dismiss"}}">
 <a class="skip" href="#main">{{.L.T "nav.skip"}}</a>
 <header class="site-header{{if .User}} has-user{{end}}">
   <div class="wrap header-row">
@@ -25,7 +26,7 @@
       {{if .User}}
         <a href="/vendor"{{if hasPrefix .Path "/vendor"}} aria-current="page"{{end}}>{{template "ico" "store"}}<span>{{.L.T "nav.dashboard"}}</span></a>
         {{if .User.IsAdmin}}<a href="/admin"{{if hasPrefix .Path "/admin"}} aria-current="page"{{end}}>{{template "ico" "shield"}}<span>{{.L.T "nav.admin"}}</span></a>{{end}}
-        <form class="inline" method="post" action="/vendor/logout"><button class="linklike" type="submit">{{template "ico" "logout"}}<span>{{.L.T "nav.logout"}}</span></button></form>
+        <form class="inline" method="post" action="{{if .User.IsAdmin}}/admin/logout{{else}}/vendor/logout{{end}}"><button class="linklike" type="submit">{{template "ico" "logout"}}<span>{{.L.T "nav.logout"}}</span></button></form>
       {{else}}
         <a href="/vendor/login"{{if hasPrefix .Path "/vendor"}} aria-current="page"{{end}}>{{template "ico" "store"}}<span class="nav-long">{{.L.T "nav.vendors"}}</span><span class="nav-short">{{.L.T "nav.vendors_short"}}</span></a>
       {{end}}

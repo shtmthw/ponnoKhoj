@@ -15,7 +15,7 @@ INSERT INTO listing_price_history (listing_id, shop_id, product_id, price_poisha
 VALUES (@listing_id, @shop_id, @product_id, @price_poisha, COALESCE(sqlc.narg(recorded_at)::timestamptz, now()));
 
 -- name: GetListingByShopProduct :one
-SELECT id, price_poisha FROM listings WHERE shop_id = @shop_id AND product_id = @product_id;
+SELECT id, price_poisha, auto_hidden, anomaly_flagged, anomaly_reviewed_at FROM listings WHERE shop_id = @shop_id AND product_id = @product_id;
 
 -- name: SetListingUpdatedAt :exec
 -- Seeder and tests only: backdates a listing to exercise freshness states.
@@ -37,8 +37,10 @@ WHERE l.shop_id = @shop_id
 ORDER BY p.name_en, l.id;
 
 -- name: DeleteListing :execrows
+-- A listing hidden by moderation stays: deleting it would drop its reports,
+-- and adding the product again would put the same price straight back.
 DELETE FROM listings l USING shops s
-WHERE l.id = @id AND s.id = l.shop_id AND s.owner_id = @owner_id;
+WHERE l.id = @id AND s.id = l.shop_id AND s.owner_id = @owner_id AND NOT l.auto_hidden;
 
 -- name: LocalComparablePrices :many
 -- Prices of the same product at other trustworthy shops near a point. Feeds
@@ -164,7 +166,7 @@ WHERE l.shop_id = @shop_id AND NOT l.auto_hidden AND p.status = 'active'
 ORDER BY p.name_en, l.id;
 
 -- name: ListFlaggedListings :many
-SELECT l.id, l.price_poisha, l.updated_at, l.shop_id, s.name AS shop_name,
+SELECT l.id, l.price_poisha, l.updated_at, l.shop_id, l.auto_hidden, s.name AS shop_name,
        p.id AS product_id, p.name_en, p.name_bn
 FROM listings l
 JOIN shops s ON s.id = l.shop_id
@@ -174,10 +176,14 @@ ORDER BY l.updated_at, l.id
 LIMIT @max_results::int;
 
 -- name: ReviewListingAnomaly :execrows
--- Approving clears the flag; rejecting hides the listing.
-UPDATE listings
-SET anomaly_flagged = false, anomaly_reviewed_at = now(), auto_hidden = (auto_hidden OR @hide::boolean)
-WHERE id = @id AND anomaly_flagged;
+-- Rejecting hides the listing. Approving clears the flag and shows the
+-- listing again if it was hidden, unless shoppers' reports on it are still
+-- open: those are decided in their own queue.
+UPDATE listings l
+SET anomaly_flagged = false, anomaly_reviewed_at = now(),
+    auto_hidden = @hide::boolean OR (l.auto_hidden AND EXISTS (
+        SELECT 1 FROM reports r WHERE r.listing_id = l.id AND r.status = 'open'))
+WHERE l.id = @id AND l.anomaly_flagged;
 
 -- name: SetListingAutoHidden :exec
 UPDATE listings SET auto_hidden = @auto_hidden WHERE id = @id;

@@ -39,15 +39,20 @@ type (
 		ShopID    int64
 		ShopName  string
 		Price     domain.Money
+		// Hidden: moderation hid it and the owner has changed the price
+		// since; approving shows it again.
+		Hidden bool
 	}
 	// AdminVM is the admin page's view model.
 	AdminVM struct {
 		PendingShops []db.ListShopsByStatusRow
-		Reports      []AdminReportVM
-		Proposals    []AdminProposalVM
-		Flagged      []AdminFlaggedVM
-		Sources      []db.ListSourcesRow
-		Audit        []db.ListAuditRow
+		// Suspended shops can be let back in.
+		Suspended []db.ListShopsByStatusRow
+		Reports   []AdminReportVM
+		Proposals []AdminProposalVM
+		Flagged   []AdminFlaggedVM
+		Sources   []db.ListSourcesRow
+		Audit     []db.ListAuditRow
 	}
 )
 
@@ -58,6 +63,10 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		err error
 	)
 	if vm.PendingShops, err = s.d.Store.ListShopsByStatus(ctx, db.ListShopsByStatusParams{Status: string(domain.ShopPending), MaxResults: 100}); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if vm.Suspended, err = s.d.Store.ListShopsByStatus(ctx, db.ListShopsByStatusParams{Status: string(domain.ShopSuspended), MaxResults: 100}); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -89,7 +98,7 @@ func (s *Server) handleAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, f := range flagged {
-		vm.Flagged = append(vm.Flagged, AdminFlaggedVM{ID: f.ID, ProductID: f.ProductID, NameEn: f.NameEn, NameBn: f.NameBn, ShopID: f.ShopID, ShopName: f.ShopName, Price: domain.Money(f.PricePoisha)})
+		vm.Flagged = append(vm.Flagged, AdminFlaggedVM{ID: f.ID, ProductID: f.ProductID, NameEn: f.NameEn, NameBn: f.NameBn, ShopID: f.ShopID, ShopName: f.ShopName, Price: domain.Money(f.PricePoisha), Hidden: f.AutoHidden})
 	}
 	if vm.Sources, err = s.d.Store.ListSources(ctx); err != nil {
 		s.serverError(w, r, err)

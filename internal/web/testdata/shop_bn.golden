@@ -15,7 +15,8 @@
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
 <script src="/static/app.HASH.js" defer></script>
 </head>
-<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css">
+<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css"
+  data-msg-failed="কাজটি হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।" data-msg-limited="অনেক বেশি অনুরোধ এসেছে। একটু অপেক্ষা করে আবার চেষ্টা করুন।" data-msg-close="বন্ধ করুন">
 <a class="skip" href="#main">মূল অংশে যান</a>
 <header class="site-header">
   <div class="wrap header-row">

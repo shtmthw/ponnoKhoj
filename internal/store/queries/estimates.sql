@@ -4,6 +4,9 @@ SELECT id, product_id, cell, radius_m, status, low_poisha, point_poisha, high_po
 FROM estimates
 WHERE product_id = @product_id AND cell = @cell AND radius_m = @radius_m;
 
+-- name: GetEstimateStatus :one
+SELECT status FROM estimates WHERE product_id = @product_id AND cell = @cell AND radius_m = @radius_m;
+
 -- name: BeginEstimate :one
 -- Creates a pending estimate, or resets one that has expired or failed.
 -- Returns no row when a live (pending or unexpired) estimate already exists.

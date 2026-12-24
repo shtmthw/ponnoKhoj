@@ -20,3 +20,4 @@ One file per significant decision: context, options, decision, consequences. Cop
 - [0016](0016-offline-ci-overlay.md) An offline `ci` overlay for the e2e gate
 - [0017](0017-search-vocabulary-and-kinds.md) A search vocabulary (synonyms in three scripts) and kind-aware ranking
 - [0018](0018-agora-html-product-pages.md) Read Agora's product pages from its own markup (amends 0011, groceries only)
+- [0019](0019-serverless-on-vercel.md) Run on Vercel without a worker process (amends 0004 and 0007)

@@ -5,11 +5,16 @@ package app
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/shtmthw/ponnoKhoj/internal/api"
@@ -41,6 +46,9 @@ type Runtime struct {
 	Metrics  *observability.Metrics
 	Store    *store.Store
 	Registry *sources.Registry
+	// Runner works the job queues from inside requests; nil unless the
+	// configuration says SERVERLESS.
+	Runner   *jobs.Runner
 	shutdown []func(context.Context) error
 }
 
@@ -65,10 +73,72 @@ func NewRuntime(ctx context.Context, cfg config.Config, stderr io.Writer, servic
 		st.Close()
 		return nil, err
 	}
-	return &Runtime{
+	rt := &Runtime{
 		Cfg: cfg, Log: log, Metrics: observability.NewMetrics(), Store: st, Registry: registry,
 		shutdown: []func(context.Context) error{traceShutdown},
-	}, nil
+	}
+	if cfg.Serverless {
+		rt.UseRunner(nil)
+	}
+	return rt, nil
+}
+
+// UseRunner builds the serverless job runner. llmClient overrides the
+// configured LLM endpoint (tests); nil uses the configuration. It must come
+// before Handlers.
+func (rt *Runtime) UseRunner(llmClient llm.Client) {
+	deps := rt.workerDeps(llmClient)
+	deps.EstimateTimeout = rt.estimateBudget()
+	rt.Runner = jobs.NewRunner(deps)
+	rt.shutdown = append(rt.shutdown, func(ctx context.Context) error { return rt.Runner.Close(ctx) })
+}
+
+// Time budgets of requests that do background work themselves. The longest,
+// an estimate with the largest allowed LLM_TIMEOUT plus the runner's grace
+// for stopping, stays under Vercel's 300 s limit for one request.
+const (
+	refreshBudget   = 90 * time.Second
+	housekeepBudget = 100 * time.Second
+	serverlessLimit = 290 * time.Second
+)
+
+// estimateBudget is how long one estimate may take: the model's budget plus
+// time to gather evidence and save.
+func (rt *Runtime) estimateBudget() time.Duration {
+	if !rt.Cfg.LLMEnabled {
+		return 45 * time.Second
+	}
+	return rt.Cfg.LLMTimeout + 45*time.Second
+}
+
+// driver lets the price finder run queued jobs within a request.
+type driver struct{ rt *Runtime }
+
+// DriveEstimate implements pricefinder.Driver.
+func (d driver) DriveEstimate(ctx context.Context, productID int64, cell string, radiusM int) error {
+	return d.rt.Runner.Await(ctx, jobs.QueueEstimate, d.rt.estimateBudget(), func(ctx context.Context) (bool, error) {
+		status, err := d.rt.Store.GetEstimateStatus(ctx, db.GetEstimateStatusParams{ProductID: productID, Cell: cell, RadiusM: int32(radiusM)}) //nolint:gosec // radius is bucketed to <= 25000
+		if store.IsNotFound(err) {
+			return true, nil
+		}
+		return status != string(domain.EstimatePending), err
+	})
+}
+
+// DriveRefresh implements pricefinder.Driver.
+func (d driver) DriveRefresh(ctx context.Context, productID int64) error {
+	asked := time.Now()
+	return d.rt.Runner.Await(ctx, jobs.QueueRefresh, refreshBudget, func(ctx context.Context) (bool, error) {
+		row, err := d.rt.Store.GetProductRefresh(ctx, productID)
+		if store.IsNotFound(err) {
+			return true, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		// Attempted recently enough that a search would not queue it again.
+		return row.LastAttemptAt != nil && asked.Sub(*row.LastAttemptAt) <= d.rt.Cfg.OfferCacheTTL, nil
+	})
 }
 
 // Close flushes tracing and closes the pool: the last shutdown step.
@@ -149,6 +219,10 @@ func (rt *Runtime) EstimateParams() estimate.Params {
 	p.ListingMaxAge = rt.Cfg.ListingStaleFor
 	p.OfferMaxAge = rt.Cfg.OfferMaxAge
 	p.EnvelopeLow, p.EnvelopeHigh = rt.Cfg.EstimateEnvelopeLow, rt.Cfg.EstimateEnvelopeHigh
+	if rt.Cfg.LLMEnabled {
+		// A minute on top for waiting in the queue and gathering evidence.
+		p.PendingFor = rt.Cfg.LLMTimeout + time.Minute
+	}
 	return p
 }
 
@@ -172,7 +246,7 @@ func (rt *Runtime) EstimateService(withLLM bool, llmClient llm.Client) *estimate
 // full middleware chain) and the metrics handler.
 func (rt *Runtime) Handlers(ready *httpx.Readiness) (main, metrics http.Handler, err error) {
 	cfg := rt.Cfg
-	authSvc, err := auth.NewService(rt.Store, auth.Config{SessionTTL: cfg.SessionTTL, CookieSecure: cfg.CookieSecure})
+	authSvc, err := auth.NewService(rt.Store, auth.Config{SessionTTL: cfg.SessionTTL, AdminSessionTTL: cfg.AdminSessionTTL, CookieSecure: cfg.CookieSecure})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -181,35 +255,48 @@ func (rt *Runtime) Handlers(ready *httpx.Readiness) (main, metrics http.Handler,
 		return nil, nil, err
 	}
 	freshness := domain.FreshnessPolicy{FreshFor: cfg.ListingFreshFor, StaleFor: cfg.ListingStaleFor}
-	finder := pricefinder.NewService(rt.Store, rt.EstimateService(false, nil), enqueuer, pricefinder.Config{
+	finderCfg := pricefinder.Config{
 		DefaultRadiusM: cfg.SearchDefaultRadiusM, MaxRadiusM: cfg.SearchMaxRadiusM, Freshness: freshness,
 		OfferCacheTTL: cfg.OfferCacheTTL, OfferMaxAge: cfg.OfferMaxAge, SourcesEnabled: len(rt.Registry.Enabled()), SearchSourcesEnabled: rt.Registry.SearchersEnabled(),
-	}, rt.Metrics, rt.Log)
+	}
+	if rt.Runner != nil {
+		finderCfg.Driver = driver{rt}
+	}
+	finder := pricefinder.NewService(rt.Store, rt.EstimateService(false, nil), enqueuer, finderCfg, rt.Metrics, rt.Log)
 	rt.flushSearchStats(finder)
 	vendorSvc := vendor.NewService(rt.Store, vendor.Config{AutoVerifyShops: cfg.AutoVerifyShops, Freshness: freshness, CSVMaxRows: cfg.CSVMaxRows})
 	moderationSvc := moderation.NewService(rt.Store, cfg.ReportHideThreshold, cfg.AppSecret)
 
-	ipResolver := httpx.NewClientIPResolver(cfg.TrustedProxies)
+	ipResolver := httpx.NewClientIPResolver(cfg.TrustedProxies).FromHeader(cfg.ClientIPHeader)
 	searchLimit := httpx.NewRateLimiter(cfg.RateLimitSearchPerMin)
 	estimateLimit := httpx.NewRateLimiter(cfg.RateLimitEstimatePerMin)
+	authLimit := httpx.NewRateLimiter(cfg.RateLimitAuthPerMin)
+	reportLimit := httpx.NewRateLimiter(cfg.RateLimitReportPerMin)
+	if cfg.Serverless {
+		// Instances come and go with traffic, so the limits that protect
+		// accounts, moderation and the LLM bill are counted in Postgres too.
+		estimateLimit.Share(rt.sharedCounter("estimate"))
+		authLimit.Share(rt.sharedCounter("auth"))
+		reportLimit.Share(rt.sharedCounter("report"))
+	}
 
 	webSrv, err := web.New(web.Deps{
 		Cfg: cfg, Store: rt.Store, Auth: authSvc, Finder: finder, Vendor: vendorSvc, Moderation: moderationSvc,
-		Log: rt.Log, ClientIP: ipResolver.ClientIP,
+		Log: rt.Log, ClientIP: ipResolver.ClientKey,
 		Limits: web.Limits{
 			Search: searchLimit, Estimate: estimateLimit,
 			// The estimate panel polls every 2 s while pending; give it its
 			// own budget so polling cannot starve searching.
 			Poll:   httpx.NewRateLimiter(max(cfg.RateLimitSearchPerMin, 60)),
-			Auth:   httpx.NewRateLimiter(cfg.RateLimitAuthPerMin),
-			Report: httpx.NewRateLimiter(cfg.RateLimitReportPerMin),
+			Auth:   authLimit,
+			Report: reportLimit,
 		},
 	})
 	if err != nil {
 		return nil, nil, err
 	}
 	apiSrv := api.New(api.Deps{
-		Cfg: cfg, Store: rt.Store, Finder: finder, Log: rt.Log, ClientIP: ipResolver.ClientIP,
+		Cfg: cfg, Store: rt.Store, Finder: finder, Log: rt.Log, ClientIP: ipResolver.ClientKey,
 		SearchLimit: searchLimit, EstimateLimit: estimateLimit,
 	})
 
@@ -218,6 +305,9 @@ func (rt *Runtime) Handlers(ready *httpx.Readiness) (main, metrics http.Handler,
 	router.Handle("GET /readyz", httpx.ReadyzHandler(ready, rt.ReadyCheck))
 	apiSrv.Register(router)
 	webSrv.Register(router)
+	if rt.Runner != nil && cfg.CronSecret != "" {
+		router.Handle("GET /internal/cron", rt.cronHandler(finder))
+	}
 
 	tileOrigin, err := cfg.MapTileOrigin()
 	if err != nil {
@@ -231,7 +321,7 @@ func (rt *Runtime) Handlers(ready *httpx.Readiness) (main, metrics http.Handler,
 		// Global body cap: the CSV upload limit plus form overhead. Ordinary
 		// forms apply a much smaller cap of their own.
 		httpx.BodyLimit(cfg.CSVMaxBytes+64<<10),
-		httpx.Timeout(15*time.Second),
+		httpx.TimeoutFunc(rt.requestLimit),
 	)
 	metricsMux := http.NewServeMux()
 	metricsMux.Handle("GET /metrics", rt.Metrics.Handler())
@@ -239,14 +329,70 @@ func (rt *Runtime) Handlers(ready *httpx.Readiness) (main, metrics http.Handler,
 	return handler, metricsMux, nil
 }
 
+// requestLimit is how long a request may take. Pages answer from the
+// database and get 15 s. A bulk upload writes thousands of rows. Without a
+// worker process, the requests that wait for a job run it.
+func (rt *Runtime) requestLimit(r *http.Request) time.Duration {
+	if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/vendor/shops/") && strings.HasSuffix(r.URL.Path, "/bulk") {
+		return 2 * time.Minute
+	}
+	if rt.Runner != nil {
+		switch r.URL.Path {
+		case "/estimate", "/online", "/api/v1/estimates", "/internal/cron":
+			return serverlessLimit
+		}
+	}
+	return 15 * time.Second
+}
+
+// sharedCounter counts a limiter's events in Postgres. Clients are stored as
+// a keyed hash, never as an address.
+func (rt *Runtime) sharedCounter(limiter string) httpx.SharedCounter {
+	return func(ctx context.Context, client string) (int, error) {
+		mac := hmac.New(sha256.New, []byte(rt.Cfg.AppSecret))
+		mac.Write([]byte("rate:" + limiter + ":" + client))
+		n, err := rt.Store.BumpRateCounter(ctx, limiter+":"+hex.EncodeToString(mac.Sum(nil)[:16]))
+		if err != nil {
+			rt.Log.WarnContext(ctx, "shared rate limit unavailable", "limiter", limiter, "error", err)
+			return 0, fmt.Errorf("app: shared rate limit: %w", err)
+		}
+		return int(n), nil
+	}
+}
+
+// cronHandler does the worker's periodic housekeeping when the host's
+// scheduler calls it. The caller proves itself with CRON_SECRET as a bearer
+// token, which is how Vercel signs its scheduled requests.
+func (rt *Runtime) cronHandler(finder *pricefinder.Service) http.Handler {
+	want := sha256.Sum256([]byte("Bearer " + rt.Cfg.CronSecret))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got := sha256.Sum256([]byte(r.Header.Get("Authorization")))
+		if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
+			httpx.WriteError(w, r, http.StatusUnauthorized, "unauthorized", "missing or wrong bearer token")
+			return
+		}
+		err := errors.Join(rt.Runner.Housekeep(r.Context(), housekeepBudget), finder.FlushStats(r.Context()))
+		if err != nil {
+			rt.Log.ErrorContext(r.Context(), "housekeeping failed", "error", err)
+			httpx.WriteError(w, r, http.StatusInternalServerError, "internal", "housekeeping failed")
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+}
+
 // WorkerClient builds the River client that works the queues. llmClient
 // overrides the configured LLM endpoint (tests); nil uses the configuration.
 func (rt *Runtime) WorkerClient(llmClient llm.Client) (*jobs.Worker, error) {
-	return jobs.NewWorker(jobs.WorkerDeps{
+	return jobs.NewWorker(rt.workerDeps(llmClient))
+}
+
+func (rt *Runtime) workerDeps(llmClient llm.Client) jobs.WorkerDeps {
+	return jobs.WorkerDeps{
 		Store:     rt.Store,
 		Refresher: jobs.NewRefresher(rt.Store, rt.Registry.Enabled(), rt.Metrics, rt.Log),
 		Estimates: rt.EstimateService(true, llmClient),
 		Metrics:   rt.Metrics, Log: rt.Log,
 		OfferCacheTTL: rt.Cfg.OfferCacheTTL, OfferMaxAge: rt.Cfg.OfferMaxAge, Concurrency: rt.Cfg.WorkerConcurrency,
-	})
+	}
 }

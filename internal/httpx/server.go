@@ -57,10 +57,14 @@ func ReadyzHandler(ready *Readiness, check func(context.Context) error) http.Han
 	})
 }
 
+// MetricsOff as ServerConfig.MetricsAddr runs the server without a metrics
+// listener, for hosts that give a process a single port.
+const MetricsOff = "off"
+
 // ServerConfig configures the listeners and the shutdown sequence.
 type ServerConfig struct {
 	Addr            string
-	MetricsAddr     string
+	MetricsAddr     string // or MetricsOff
 	DrainDelay      time.Duration
 	ShutdownTimeout time.Duration
 }
@@ -73,7 +77,7 @@ type Server struct {
 	main      *http.Server
 	metrics   *http.Server
 	mainLn    net.Listener
-	metricsLn net.Listener
+	metricsLn net.Listener // nil with MetricsOff
 }
 
 // NewServer binds both listeners immediately so configuration errors (port in
@@ -84,10 +88,13 @@ func NewServer(ctx context.Context, log *slog.Logger, cfg ServerConfig, handler,
 	if err != nil {
 		return nil, fmt.Errorf("httpx: listen %s: %w", cfg.Addr, err)
 	}
-	metricsLn, err := lc.Listen(ctx, "tcp", cfg.MetricsAddr)
-	if err != nil {
-		_ = mainLn.Close()
-		return nil, fmt.Errorf("httpx: listen %s: %w", cfg.MetricsAddr, err)
+	var metricsLn net.Listener
+	if cfg.MetricsAddr != MetricsOff {
+		metricsLn, err = lc.Listen(ctx, "tcp", cfg.MetricsAddr)
+		if err != nil {
+			_ = mainLn.Close()
+			return nil, fmt.Errorf("httpx: listen %s: %w", cfg.MetricsAddr, err)
+		}
 	}
 	newServer := func(h http.Handler) *http.Server {
 		return &http.Server{
@@ -110,8 +117,13 @@ func NewServer(ctx context.Context, log *slog.Logger, cfg ServerConfig, handler,
 // Addr is the bound address of the main listener.
 func (s *Server) Addr() string { return s.mainLn.Addr().String() }
 
-// MetricsAddr is the bound address of the metrics listener.
-func (s *Server) MetricsAddr() string { return s.metricsLn.Addr().String() }
+// MetricsAddr is the bound address of the metrics listener, or MetricsOff.
+func (s *Server) MetricsAddr() string {
+	if s.metricsLn == nil {
+		return MetricsOff
+	}
+	return s.metricsLn.Addr().String()
+}
 
 // Run serves until ctx is cancelled (SIGTERM), then shuts down gracefully:
 //
@@ -125,7 +137,9 @@ func (s *Server) MetricsAddr() string { return s.metricsLn.Addr().String() }
 func (s *Server) Run(ctx context.Context) error {
 	errc := make(chan error, 2)
 	go func() { errc <- s.main.Serve(s.mainLn) }()
-	go func() { errc <- s.metrics.Serve(s.metricsLn) }()
+	if s.metricsLn != nil {
+		go func() { errc <- s.metrics.Serve(s.metricsLn) }()
+	}
 	s.log.Info("http server listening", "addr", s.Addr(), "metrics_addr", s.MetricsAddr())
 
 	select {

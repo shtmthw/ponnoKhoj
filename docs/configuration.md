@@ -10,10 +10,11 @@ This table is generated from `internal/config` and a test fails if they drift
 | Variable | Default | Description |
 |---|---|---|
 | `PONNOKHOJ_ENV` | `dev` | `dev` or `prod`. `prod` turns on HSTS and defaults logs to JSON. |
-| `HTTP_ADDR` | `:8080` | Listen address for the web UI and JSON API. |
-| `METRICS_ADDR` | `:9090` | Listen address for Prometheus `/metrics` (never routed through the Gateway). |
+| `HTTP_ADDR` | `:8080` | Listen address for the web UI and JSON API. When unset, a host-provided `PORT` is honoured. |
+| `METRICS_ADDR` | `:9090` | Listen address for Prometheus `/metrics` (never routed through the Gateway). `off` disables the listener of the web process. |
 | `PUBLIC_BASE_URL` | `http://localhost:8080` | Public origin of the site; used in the fetch client's User-Agent contact URL. |
 | `DATABASE_URL` | **required** | PostgreSQL connection string (PostGIS and pg_trgm required). |
+| `DATABASE_URL_UNPOOLED` | — | Direct (not PgBouncer-pooled) connection string. `migrate`, `seed` and `admin` use it instead of `DATABASE_URL` when set. |
 | `DB_MAX_CONNS` | `10` | Maximum connections in the pool. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 | `LOG_FORMAT` | — | `json` or `text`. Defaults to `json` in prod and `text` in dev. |
@@ -21,8 +22,10 @@ This table is generated from `internal/config` and a test fails if they drift
 | `SHUTDOWN_TIMEOUT` | `20s` | Deadline for in-flight requests and jobs to finish after the drain delay. |
 | `APP_SECRET` | **required** | At least 32 characters. Keys the hash that anonymizes report submitters. |
 | `TRUSTED_PROXIES` | — | Comma-separated CIDRs whose `X-Forwarded-For` is honored. Empty trusts nobody. |
+| `CLIENT_IP_HEADER` | — | Header that carries the client address, e.g. `X-Real-Ip`. Only set it behind a host that always overwrites that header (Vercel does); otherwise anyone can forge their address. |
 | `COOKIE_SECURE` | `true` | Set the `Secure` flag on the session cookie. Only disable for plain-HTTP local development. |
-| `SESSION_TTL` | `168h` | Lifetime of a vendor/admin session. |
+| `SESSION_TTL` | `168h` | Lifetime of a shop owner's session. |
+| `ADMIN_SESSION_TTL` | `12h` | Lifetime of an admin session. |
 | `AUTO_VERIFY_SHOPS` | `false` | Mark new shops verified without admin review (development only). |
 | `REPORT_HIDE_THRESHOLD` | `3` | Distinct open reports that auto-hide a listing or shop pending review. |
 | `SEARCH_DEFAULT_RADIUS_M` | `3000` | Local search radius when none is given, in meters. |
@@ -55,6 +58,8 @@ This table is generated from `internal/config` and a test fails if they drift
 | `LLM_MAX_TOKENS` | `1024` | Completion token cap per LLM call. |
 | `OTEL_TRACING_ENABLED` | `false` | Export OpenTelemetry traces over OTLP/HTTP (configure the exporter with the standard `OTEL_EXPORTER_OTLP_*` variables). |
 | `WORKER_CONCURRENCY` | `5` | Jobs the worker runs at once. |
+| `SERVERLESS` | `false` | Run without a worker process: requests that wait for online prices or an estimate do that work themselves, and rate limits are shared through Postgres. On by default on Vercel (see docs/vercel.md). |
+| `CRON_SECRET` | — | At least 16 characters. Turns on `GET /internal/cron` (housekeeping for serverless hosts) for callers that send it as a bearer token. |
 | `SEED_ADMIN_PASSWORD` | — | Password for the demo admin account. Read only by `ponnokhoj seed --demo`. |
 | `SEED_VENDOR_PASSWORD` | — | Password for the demo vendor accounts. Read only by `ponnokhoj seed --demo`. |
 <!-- config-table:end -->

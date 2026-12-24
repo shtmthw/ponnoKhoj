@@ -1,7 +1,7 @@
 {{define "estimate"}}
 {{$L := .L}}{{with .Data}}
 <section id="estimate" class="panel estimate" aria-labelledby="estimate-h" aria-live="polite"
-  {{if eq .State "pending"}}hx-get="{{.PollURL}}" hx-trigger="every 2s" hx-swap="outerHTML"{{end}}>
+  {{if eq .State "pending"}}hx-get="{{.PollURL}}" hx-trigger="every 2s" hx-sync="this:drop" hx-swap="outerHTML"{{end}}>
   <div class="panel-head">
     <h2 id="estimate-h"><span class="h-ico src-estimate">{{template "ico" "range"}}</span>{{$L.T "estimate.title"}}</h2>
     {{if .Place}}<span class="panel-count">{{$L.T "estimate.for"}} {{template "placename" (dict "L" $L "Scope" .Place)}}</span>{{end}}
@@ -9,7 +9,7 @@
   {{if eq .State "ready"}}
     <div class="est-result">
       <div class="est-figure">
-        <p class="range">{{$L.Money .View.Low}} – {{$L.Money .View.High}}</p>
+        <p class="range"><span>{{$L.Money .View.Low}} –</span> <span>{{$L.Money .View.High}}</span></p>
         <div class="range-track" aria-hidden="true"><span class="range-dot" data-pos="{{rangePos .View.Low .View.Point .View.High}}"></span></div>
         <div class="range-ends" aria-hidden="true"><span>{{$L.T "estimate.low"}}</span><span>{{$L.T "estimate.high"}}</span></div>
       </div>

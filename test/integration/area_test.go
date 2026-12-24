@@ -383,7 +383,7 @@ func TestShopDescription(t *testing.T) {
 	if code, _, _ := vendorB.post("/vendor/shops/new", form); code != 303 {
 		t.Fatalf("create = %d", code)
 	}
-	adminB.post("/vendor/login", url.Values{"email": {"admin@example.test"}, "password": {testPassword}})
+	adminB.post("/admin/login", url.Values{"email": {"admin@example.test"}, "password": {testPassword}})
 	_, body, _ := adminB.get("/admin")
 	if !strings.Contains(body, "Mobile accessories and electronics.\n\nOpen since 2015, next to the mosque.") {
 		t.Error("admin queue does not show the (normalized) description")

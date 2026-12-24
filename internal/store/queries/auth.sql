@@ -36,5 +36,8 @@ WHERE s.token_hash = @token_hash AND s.expires_at > now();
 -- name: DeleteSession :exec
 DELETE FROM sessions WHERE token_hash = @token_hash;
 
+-- name: DeleteUserSessions :execrows
+DELETE FROM sessions WHERE user_id = @user_id;
+
 -- name: DeleteExpiredSessions :execrows
 DELETE FROM sessions WHERE expires_at <= now();

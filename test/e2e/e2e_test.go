@@ -206,7 +206,7 @@ func TestVendorToShopperFlow(t *testing.T) {
 	if strings.Contains(search(3000), shopName) {
 		t.Fatal("pending shop visible before verification")
 	}
-	if code, _, _ := admin.do(http.MethodPost, "/vendor/login", url.Values{"email": {"admin@ponnokhoj.test"}, "password": {devSecret(t, "SEED_ADMIN_PASSWORD")}}); code != http.StatusSeeOther {
+	if code, _, _ := admin.do(http.MethodPost, "/admin/login", url.Values{"email": {"admin@ponnokhoj.test"}, "password": {devSecret(t, "SEED_ADMIN_PASSWORD")}}); code != http.StatusSeeOther {
 		t.Fatalf("admin login = %d", code)
 	}
 	if _, body, _ := admin.do(http.MethodGet, "/admin", nil); !strings.Contains(body, shopName) || !strings.Contains(body, "End-to-end test shop") {

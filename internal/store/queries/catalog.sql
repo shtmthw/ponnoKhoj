@@ -34,10 +34,16 @@ FROM products p
 JOIN categories c ON c.id = p.category_id
 WHERE p.id = @id;
 
+-- name: SetWordSimilarityThreshold :exec
+-- Sets the "<%" threshold for the current transaction only. A per-connection
+-- setting would not survive a transaction-mode pooler (PgBouncer, Neon's
+-- "-pooler" hosts), which even refuses to connect with one.
+SELECT set_config('pg_trgm.word_similarity_threshold', @threshold::text, true);
+
 -- name: SearchProducts :many
 -- Fuzzy match on the ASCII search key and on aliases. "<%" is pg_trgm's
--- word-similarity operator; its threshold is set per connection (see
--- store.Open). The two branches of the UNION are deliberately separate
+-- word-similarity operator; run this through store.InSearchTx, which sets its
+-- threshold. The two branches of the UNION are deliberately separate
 -- statements over one table each, so each can use its own GIN trigram index
 -- (an OR across the two tables would force a scan of every product).
 WITH matched AS (

@@ -37,6 +37,9 @@ var (
 	ErrInvalidCredentials = errors.New("auth: wrong email or password")
 	ErrLocked             = errors.New("auth: too many failed attempts; try again later")
 	ErrNoSession          = errors.New("auth: not signed in")
+	// ErrWrongRole means the email and password were right, but for an
+	// account of the other kind than this login is for.
+	ErrWrongRole = errors.New("auth: this login is for another kind of account")
 )
 
 // Lockout policy: after LockoutThreshold consecutive failures the account is
@@ -76,8 +79,10 @@ func NormalizeEmail(email string) (string, error) {
 
 // Config configures sessions.
 type Config struct {
-	SessionTTL   time.Duration
-	CookieSecure bool
+	SessionTTL time.Duration
+	// AdminSessionTTL is the lifetime of admin sessions (0 = SessionTTL).
+	AdminSessionTTL time.Duration
+	CookieSecure    bool
 }
 
 // Service implements sign-up, login, session lookup and logout.
@@ -137,8 +142,58 @@ func (s *Service) createUser(ctx context.Context, email, password, displayName s
 	return User{ID: id, Email: email, DisplayName: displayName, Role: role}, nil
 }
 
+// sessionTTL is how long a session of an account with this role lasts.
+func (s *Service) sessionTTL(role domain.Role) time.Duration {
+	if role == domain.RoleAdmin && s.cfg.AdminSessionTTL > 0 {
+		return s.cfg.AdminSessionTTL
+	}
+	return s.cfg.SessionTTL
+}
+
+// SetPassword gives an existing account a new password and role and signs
+// it out everywhere (operator command).
+func (s *Service) SetPassword(ctx context.Context, email, password string, role domain.Role) (User, error) {
+	email, err := NormalizeEmail(email)
+	if err != nil {
+		return User{}, err
+	}
+	if err := CheckPasswordPolicy(password); err != nil {
+		return User{}, err
+	}
+	hash, err := HashPassword(password)
+	if err != nil {
+		return User{}, err
+	}
+	row, err := s.store.GetUserByEmail(ctx, email)
+	if err != nil {
+		return User{}, fmt.Errorf("auth: load user: %w", err)
+	}
+	err = s.store.InTx(ctx, func(q *db.Queries) error {
+		return errors.Join(
+			q.SetUserPassword(ctx, db.SetUserPasswordParams{ID: row.ID, PasswordHash: hash}),
+			q.SetUserRole(ctx, db.SetUserRoleParams{ID: row.ID, Role: string(role)}),
+			q.ResetLoginFailures(ctx, row.ID),
+			func() error { _, err := q.DeleteUserSessions(ctx, row.ID); return err }(),
+		)
+	})
+	if err != nil {
+		return User{}, fmt.Errorf("auth: set password: %w", err)
+	}
+	return User{ID: row.ID, Email: row.Email, DisplayName: row.DisplayName, Role: role}, nil
+}
+
+// LoginAs is Login for an entrance that admits one role only. Right
+// credentials of another role open no session and return ErrWrongRole.
+func (s *Service) LoginAs(ctx context.Context, role domain.Role, email, password string) (string, User, error) {
+	return s.login(ctx, email, password, role)
+}
+
 // Login verifies credentials and opens a session, returning its token.
 func (s *Service) Login(ctx context.Context, email, password string) (string, User, error) {
+	return s.login(ctx, email, password, "")
+}
+
+func (s *Service) login(ctx context.Context, email, password string, only domain.Role) (string, User, error) {
 	email, err := NormalizeEmail(email)
 	if err != nil || len(password) > MaxPasswordBytes {
 		_, _ = VerifyPassword(password[:min(len(password), MaxPasswordBytes)], s.dummyHash)
@@ -176,16 +231,20 @@ func (s *Service) Login(ctx context.Context, email, password string) (string, Us
 			return "", User{}, fmt.Errorf("auth: reset failures: %w", err)
 		}
 	}
+	role := domain.Role(row.Role)
+	if only != "" && role != only {
+		return "", User{}, ErrWrongRole
+	}
 	token, hash, err := newToken()
 	if err != nil {
 		return "", User{}, err
 	}
 	if err := s.store.CreateSession(ctx, db.CreateSessionParams{
-		UserID: row.ID, TokenHash: hash, ExpiresAt: now.Add(s.cfg.SessionTTL),
+		UserID: row.ID, TokenHash: hash, ExpiresAt: now.Add(s.sessionTTL(role)),
 	}); err != nil {
 		return "", User{}, fmt.Errorf("auth: create session: %w", err)
 	}
-	return token, User{ID: row.ID, Email: row.Email, DisplayName: row.DisplayName, Role: domain.Role(row.Role)}, nil
+	return token, User{ID: row.ID, Email: row.Email, DisplayName: row.DisplayName, Role: role}, nil
 }
 
 // Authenticate resolves a session token to its user.
@@ -249,11 +308,12 @@ func (s *Service) CookieName() string {
 }
 
 // SetSessionCookie writes the session cookie: HttpOnly, SameSite=Lax, and
-// Secure unless explicitly disabled for plain-HTTP local development.
-func (s *Service) SetSessionCookie(w http.ResponseWriter, token string) {
+// Secure unless explicitly disabled for plain-HTTP local development. It
+// lasts as long as a session of that role.
+func (s *Service) SetSessionCookie(w http.ResponseWriter, token string, role domain.Role) {
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124: Secure follows COOKIE_SECURE, which config.Load forces on in prod
 		Name: s.CookieName(), Value: token, Path: "/",
-		MaxAge:   int(s.cfg.SessionTTL.Seconds()),
+		MaxAge:   int(s.sessionTTL(role).Seconds()),
 		HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: http.SameSiteLaxMode,
 	})
 }

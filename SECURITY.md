@@ -25,8 +25,10 @@ Only the latest release and `main` receive security fixes.
   - Cross-origin protection on every state-changing request.
 - **Accounts.**
   - Vendor and admin passwords are hashed with Argon2id.
+  - Admins and shop owners have separate logins. Each accepts its own kind of account only, and admin sessions are shorter. Admin accounts are created by an operator, never through the site.
+  - Repeated wrong passwords lock the account for a growing time.
   - Sessions are server-side, in `HttpOnly`, `SameSite=Lax` cookies (`Secure` in prod).
-  - Login, sign-up, report, search and estimate endpoints are rate-limited per client IP. `X-Forwarded-For` is honoured only from configured trusted proxies.
+  - Login, sign-up, report, search and estimate endpoints are rate-limited per client IP. `X-Forwarded-For` is honoured only from configured trusted proxies, and an IPv6 network (/64) counts as one client.
 - **LLM.**
   - Shop and product text is passed to the model as delimited data, never as instructions.
   - The model has read-only tools with no network or write access.

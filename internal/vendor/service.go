@@ -94,6 +94,8 @@ func (in *ShopInput) Validate() error {
 		return invalid("area", "required")
 	case !in.Location.Valid() || (in.Location.Lat == 0 && in.Location.Lng == 0):
 		return invalid("location", "required")
+	case !in.Location.InBangladesh():
+		return invalid("location", "outside")
 	case len(in.Phone) > 30 || strings.Trim(in.Phone, "0123456789+-() ") != "":
 		return invalid("phone", "format")
 	case utf8.RuneCountInString(in.OpeningHours) > 200:
@@ -202,7 +204,11 @@ func (s *Service) UpdateShop(ctx context.Context, owner auth.User, shopID int64,
 
 // OwnedShop loads a shop and checks that user owns it.
 func (s *Service) OwnedShop(ctx context.Context, user auth.User, shopID int64) (db.GetShopRow, error) {
-	shop, err := s.store.GetShop(ctx, shopID)
+	return ownedShop(ctx, s.store.Queries, user, shopID)
+}
+
+func ownedShop(ctx context.Context, q *db.Queries, user auth.User, shopID int64) (db.GetShopRow, error) {
+	shop, err := q.GetShop(ctx, shopID)
 	if store.IsNotFound(err) {
 		return db.GetShopRow{}, ErrNotFound
 	}
@@ -221,6 +227,9 @@ type ListingResult struct {
 	// Flagged is true when the price anomaly guard flagged the price: the
 	// listing is accepted but marked for admin review.
 	Flagged bool
+	// Hidden is true when moderation has hidden the listing: the new price
+	// is saved, and shoppers see it once an admin has reviewed it.
+	Hidden bool
 }
 
 // SetListing creates or updates a shop's price for a product.
@@ -230,24 +239,20 @@ func (s *Service) SetListing(ctx context.Context, owner auth.User, shopID, produ
 	}
 	var res ListingResult
 	err := s.store.InTx(ctx, func(q *db.Queries) error {
-		var err error
-		res, err = s.setListing(ctx, q, owner, shopID, productID, price, inStock, "listing_set")
+		shop, err := ownedShop(ctx, q, owner, shopID)
+		if err != nil {
+			return err
+		}
+		res, err = s.setListing(ctx, q, shop, productID, price, inStock, "listing_set")
 		return err
 	})
 	return res, err
 }
 
-func (s *Service) setListing(ctx context.Context, q *db.Queries, owner auth.User, shopID, productID int64, price domain.Money, inStock bool, action string) (ListingResult, error) {
-	shop, err := q.GetShop(ctx, shopID)
-	if store.IsNotFound(err) {
-		return ListingResult{}, ErrNotFound
-	}
-	if err != nil {
-		return ListingResult{}, fmt.Errorf("vendor: load shop: %w", err)
-	}
-	if shop.OwnerID != owner.ID {
-		return ListingResult{}, ErrForbidden
-	}
+// setListing saves one price of a shop the caller has checked is the
+// owner's.
+func (s *Service) setListing(ctx context.Context, q *db.Queries, shop db.GetShopRow, productID int64, price domain.Money, inStock bool, action string) (ListingResult, error) {
+	shopID := shop.ID
 	prod, err := q.GetProduct(ctx, productID)
 	if store.IsNotFound(err) {
 		return ListingResult{}, invalid("product", "unknown")
@@ -266,12 +271,24 @@ func (s *Service) setListing(ctx context.Context, q *db.Queries, owner auth.User
 	if err != nil {
 		return ListingResult{}, fmt.Errorf("vendor: comparables: %w", err)
 	}
-	flagged := moderation.IsAnomalous(int64(price), comparables)
+	anomalous := moderation.IsAnomalous(int64(price), comparables)
 
 	previous, err := q.GetListingByShopProduct(ctx, db.GetListingByShopProductParams{ShopID: shopID, ProductID: productID})
 	isNew := store.IsNotFound(err)
 	if err != nil && !isNew {
 		return ListingResult{}, fmt.Errorf("vendor: load listing: %w", err)
+	}
+	samePrice := !isNew && previous.PricePoisha == int64(price)
+	flagged := anomalous
+	switch {
+	case samePrice && previous.AnomalyReviewedAt != nil:
+		// An admin has looked at exactly this price; saving it again (to
+		// change the stock, say) does not put it back in the queue.
+		flagged = false
+	case !isNew && previous.AutoHidden && (!samePrice || previous.AnomalyFlagged):
+		// A corrected price is the owner's way out of a hidden listing: it
+		// goes to an admin, and stays there until one has looked.
+		flagged = true
 	}
 	id, err := q.UpsertListing(ctx, db.UpsertListingParams{
 		ShopID: shopID, ProductID: productID, PricePoisha: int64(price), Unit: prod.Unit,
@@ -280,7 +297,7 @@ func (s *Service) setListing(ctx context.Context, q *db.Queries, owner auth.User
 	if err != nil {
 		return ListingResult{}, fmt.Errorf("vendor: save listing: %w", err)
 	}
-	if isNew || previous.PricePoisha != int64(price) {
+	if !samePrice {
 		if err := q.InsertPriceHistory(ctx, db.InsertPriceHistoryParams{
 			ListingID: id, ShopID: shopID, ProductID: productID, PricePoisha: int64(price),
 		}); err != nil {
@@ -291,10 +308,10 @@ func (s *Service) setListing(ctx context.Context, q *db.Queries, owner auth.User
 	if !isNew {
 		detail["previous_price_poisha"] = previous.PricePoisha
 	}
-	if err := moderation.Audit(ctx, q, &owner.ID, action, "listing", id, detail); err != nil {
+	if err := moderation.Audit(ctx, q, &shop.OwnerID, action, "listing", id, detail); err != nil {
 		return ListingResult{}, err
 	}
-	return ListingResult{ID: id, Flagged: flagged}, nil
+	return ListingResult{ID: id, Flagged: flagged, Hidden: previous.AutoHidden}, nil
 }
 
 // ConfirmListings records that every current price of one of the owner's
@@ -303,16 +320,10 @@ func (s *Service) setListing(ctx context.Context, q *db.Queries, owner auth.User
 func (s *Service) ConfirmListings(ctx context.Context, owner auth.User, shopID int64) (int64, error) {
 	var n int64
 	err := s.store.InTx(ctx, func(q *db.Queries) error {
-		shop, err := q.GetShop(ctx, shopID)
-		if store.IsNotFound(err) {
-			return ErrNotFound
+		if _, err := ownedShop(ctx, q, owner, shopID); err != nil {
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("vendor: load shop: %w", err)
-		}
-		if shop.OwnerID != owner.ID {
-			return ErrForbidden
-		}
+		var err error
 		n, err = q.ConfirmShopListings(ctx, db.ConfirmShopListingsParams{ShopID: shopID, OwnerID: owner.ID})
 		if err != nil {
 			return fmt.Errorf("vendor: confirm listings: %w", err)
@@ -404,9 +415,12 @@ type BulkResult struct {
 
 // BulkUpload applies a CSV of prices to a shop. Valid rows are applied even
 // when other rows have errors; every row error is reported back with its
-// line number. The reader must already be size-capped by the caller.
+// line number. The rows are saved in one transaction: a database failure or
+// a timeout saves none of them, and a long file costs one commit, not one
+// per row. The reader must already be size-capped by the caller.
 func (s *Service) BulkUpload(ctx context.Context, owner auth.User, shopID int64, r io.Reader) (BulkResult, error) {
-	if _, err := s.OwnedShop(ctx, owner, shopID); err != nil {
+	shop, err := s.OwnedShop(ctx, owner, shopID)
+	if err != nil {
 		return BulkResult{}, err
 	}
 	rows, rowErrs, err := ParseListingCSV(r, s.cfg.CSVMaxRows)
@@ -414,27 +428,30 @@ func (s *Service) BulkUpload(ctx context.Context, owner auth.User, shopID int64,
 		return BulkResult{Errors: rowErrs}, err
 	}
 	res := BulkResult{Errors: rowErrs}
-	for _, row := range rows {
-		var lr ListingResult
-		err := s.store.InTx(ctx, func(q *db.Queries) error {
-			var err error
-			lr, err = s.setListing(ctx, q, owner, shopID, row.ProductID, row.Price, row.InStock, "listing_bulk_set")
-			return err
-		})
-		var ve *ValidationError
-		switch {
-		case err == nil:
-			res.Applied++
-			if lr.Flagged {
-				res.Flagged++
+	err = s.store.InTx(ctx, func(q *db.Queries) error {
+		for _, row := range rows {
+			// A ValidationError is found before anything is written, so it
+			// leaves the transaction usable for the next row.
+			lr, err := s.setListing(ctx, q, shop, row.ProductID, row.Price, row.InStock, "listing_bulk_set")
+			var ve *ValidationError
+			switch {
+			case err == nil:
+				res.Applied++
+				if lr.Flagged {
+					res.Flagged++
+				}
+			case errors.As(err, &ve) && ve.Code == "unknown":
+				res.Errors = append(res.Errors, RowError{Line: row.Line, Code: RowUnknownProd, Detail: fmt.Sprint(row.ProductID)})
+			case errors.As(err, &ve):
+				res.Errors = append(res.Errors, RowError{Line: row.Line, Code: RowNotAllowed, Detail: fmt.Sprint(row.ProductID)})
+			default:
+				return err
 			}
-		case errors.As(err, &ve) && ve.Code == "unknown":
-			res.Errors = append(res.Errors, RowError{Line: row.Line, Code: RowUnknownProd, Detail: fmt.Sprint(row.ProductID)})
-		case errors.As(err, &ve):
-			res.Errors = append(res.Errors, RowError{Line: row.Line, Code: RowNotAllowed, Detail: fmt.Sprint(row.ProductID)})
-		default:
-			return res, err
 		}
+		return nil
+	})
+	if err != nil {
+		return BulkResult{}, err
 	}
 	return res, nil
 }

@@ -113,6 +113,12 @@ h3 { font-size: var(--fs-md); }
 @media (min-width: 48rem) { h1 { font-size: var(--fs-2xl); } }
 p { margin: 0 0 .75rem; text-wrap: pretty; }
 strong, b { font-weight: 650; }
+/* Names, addresses and notes are typed by people: a long unbroken word wraps
+   instead of widening the page. */
+h1, h2, h3, h4, p, dd, .description, .pick-name, .flash { overflow-wrap: anywhere; }
+/* In a table "anywhere" would let columns shrink to single letters. */
+td { overflow-wrap: break-word; }
+.btn, .badge, summary { overflow-wrap: normal; }
 .muted { color: var(--muted); }
 .small { font-size: var(--fs-sm); }
 .tiny { font-size: var(--fs-xs); }
@@ -163,6 +169,15 @@ strong, b { font-weight: 650; }
   /* Signed in there are more links than a phone row holds: they take a row
      of their own under the logo. */
   .has-user .site-nav { order: 3; width: 100%; margin: 0 -.55rem; }
+}
+/* The smallest phones (320px): logo, one link and the language switch still
+   share one row. */
+@media (max-width: 22rem) {
+  .header-row { column-gap: .25rem; }
+  .logo { gap: .4rem; font-size: 1.05rem; }
+  .logo-mark { width: 1.75rem; height: 1.75rem; }
+  .site-header:not(.has-user) .site-nav .ico { display: none; }
+  .site-nav a, .site-nav .linklike, .site-header .lang { padding: .3rem .45rem; }
 }
 
 main { flex: 1 0 auto; padding: 1.25rem 0 3rem; }
@@ -266,6 +281,15 @@ legend { font-weight: 650; padding: 0; margin-bottom: .5rem; font-size: .95rem; 
 .chips a:hover, .chip:hover { border-color: var(--brand); color: var(--brand-dark); }
 .chips a[aria-current=true] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-dark); font-weight: 650; }
 
+/* On a phone a dozen matches would push the prices off the screen: they stay
+   on one line that scrolls, bleeding to the screen's edge so a cut-off chip
+   says there is more. */
+@media (max-width: 40rem) {
+  .chips-row { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -1rem; padding: 3px 1rem; scroll-padding: 0 1rem; }
+  .chips-row::-webkit-scrollbar { display: none; }
+  .chips-row li { flex: none; }
+}
+
 /* status: small squared tags; freshness: a dot and words */
 .badge { display: inline-flex; align-items: center; gap: .25rem; font-size: .75rem; font-weight: 650; border-radius: var(--r-xs); padding: .1rem .45rem; vertical-align: .1em; white-space: nowrap; line-height: 1.45; background: var(--surface-2); color: var(--muted); }
 :lang(bn) .badge { font-size: .8rem; }
@@ -280,7 +304,6 @@ legend { font-weight: 650; padding: 0; margin-bottom: .5rem; font-size: .95rem; 
 .fresh.fresh, .fresh.in { color: var(--ok-ink); }
 .fresh.stale { color: var(--warn-ink); }
 .fresh.hidden { color: var(--bad-ink); }
-@media (prefers-color-scheme: dark) { .fresh.fresh, .fresh.in { color: var(--ok-ink); } }
 
 /* messages */
 .flash { display: flex; align-items: flex-start; gap: .6rem; border-radius: var(--r-sm); padding: .75rem 1rem; margin-bottom: var(--gap); border: 1px solid; font-weight: 500; }
@@ -427,7 +450,7 @@ details.refine[open] .refine-cta .ico { transform: rotate(180deg); }
 .cell-value.none { display: inline-flex; align-items: center; gap: .45rem; font-size: 1rem; font-weight: 600; color: var(--muted); white-space: normal; letter-spacing: 0; line-height: 1.35; }
 .cell-value.cta { color: var(--accent-ink); }
 .cell-sub { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; color: var(--muted); font-size: var(--fs-sm); }
-.cell.src-estimate .cell-value.price { color: var(--accent-ink); }
+.cell.src-estimate .cell-value.price { color: var(--accent-ink); white-space: normal; }
 .cell.win { border-color: color-mix(in srgb, var(--brand) 50%, transparent); background: color-mix(in srgb, var(--brand-soft) 55%, var(--surface)); }
 .cell.win .cell-value { color: var(--brand-dark); }
 .win-tag, .best-tag { display: inline-flex; align-items: center; font-size: .74rem; font-weight: 700; color: var(--brand-ink); background: var(--brand); border-radius: var(--r-xs); padding: .08rem .45rem; white-space: nowrap; line-height: 1.45; }
@@ -513,7 +536,9 @@ p.more { margin: .9rem 0 0; }
 .estimate .panel-head { margin-bottom: 1rem; }
 .est-result { display: grid; gap: 1rem; }
 @media (min-width: 40rem) { .est-result { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; gap: 2rem; } }
-.estimate .range { font-size: clamp(1.9rem, 1.5rem + 1.6vw, 2.5rem); font-weight: 750; letter-spacing: -.025em; line-height: 1.05; margin: 0 0 .7rem; color: var(--ink); white-space: nowrap; }
+.estimate .range { font-size: clamp(1.9rem, 1.5rem + 1.6vw, 2.5rem); font-weight: 750; letter-spacing: -.025em; line-height: 1.05; margin: 0 0 .7rem; color: var(--ink); }
+/* A range too long for the line breaks between its two amounts only. */
+.estimate .range > span, .cell-value > span:not(.spinner) { white-space: nowrap; }
 .range-track { position: relative; height: .55rem; border-radius: 999px; margin: 0 .55rem;
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 30%, var(--surface-2)), var(--accent) 50%, color-mix(in srgb, var(--accent) 30%, var(--surface-2))); }
 .range-dot { position: absolute; top: 50%; left: 0; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--surface); border: 3px solid var(--ink); transform: translate(-50%, -50%); transition: left .9s var(--ease-out); box-shadow: var(--shadow-sm); }
@@ -578,7 +603,6 @@ table.cards td { vertical-align: middle; }
   table.cards td.trail { margin-left: auto; align-self: center; }
   table.cards td.grow { flex: 1 1 0; }
   table.cards td.trail:has(details[open]), table.cards td.grow:has(+ td.trail details[open]) { flex-basis: 100%; }
-  table.cards td.actions { display: flex; }
   table.cards td[data-label]::before { content: attr(data-label); margin-right: .4rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
   :lang(bn) table.cards td[data-label]::before { font-size: .8rem; text-transform: none; letter-spacing: 0; }
   table.cards td.full[data-label]::before, table.cards td.grow[data-label]::before { display: block; margin: 0 0 .15rem; }
@@ -629,7 +653,7 @@ input.narrow { max-width: 8.5rem; }
 .back-link a:hover { text-decoration: underline; }
 .stat-row { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 1.25rem; }
 @media (min-width: 40rem) { .stat-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; } }
-.stat { display: grid; gap: .1rem; color: var(--ink); text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: .75rem .9rem; min-width: 0; transition: border-color .15s, box-shadow .15s; }
+.stat { display: grid; align-content: start; gap: .1rem; color: var(--ink); text-decoration: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: .75rem .9rem; min-width: 0; transition: border-color .15s, box-shadow .15s; }
 a.stat:hover { color: var(--ink); border-color: var(--line-strong); box-shadow: var(--shadow); }
 .stat b { font-size: 1.6rem; font-weight: 750; line-height: 1.1; }
 .stat span { color: var(--muted); font-size: .85rem; line-height: 1.3; overflow-wrap: break-word; }
@@ -701,6 +725,12 @@ form.card:not(.auth-card form) { max-width: 52rem; }
 .row-note.warn { color: var(--warn-ink); }
 @keyframes note-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 tr.htmx-request { opacity: .6; transition: opacity .15s; }
+/* An action that failed (no connection, too many requests): said where the
+   eye is, above everything, until it is closed. */
+.toast { position: fixed; z-index: 2000; left: max(1rem, env(safe-area-inset-left)); right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); max-width: 32rem; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem .6rem .6rem 1rem; border-radius: var(--r-sm); background: var(--bad-bg); color: var(--bad-ink); border: 1px solid var(--bad-line); box-shadow: var(--shadow-lg); font-weight: 550; }
+.toast .btn { flex: none; }
+.btn[aria-busy=true] { opacity: .7; cursor: progress; }
+.btn:disabled { cursor: not-allowed; }
 .listing-form label.small { min-height: 2.75rem; }
 .pick-list { list-style: none; margin: 0; padding: 0; }
 .pick-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .75rem 0; border-top: 1px solid var(--line); }
@@ -713,8 +743,8 @@ tr.htmx-request { opacity: .6; transition: opacity .15s; }
 .quiet-note .ico { color: var(--brand); }
 .confirm { display: inline-block; }
 .confirm[open] form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-td.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-td.actions form { margin: 0; }
+td .actions form { margin: 0; }
+@media (min-width: 40.01rem) { td > .actions { flex-wrap: nowrap; justify-content: flex-end; } td > .actions .btn, td > .actions summary { white-space: nowrap; } }
 .page-head .badge + .muted { margin-left: .35rem; }
 
 /* Bangla glyphs sit smaller on the same body size: small text gets a lift. */

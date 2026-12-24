@@ -124,7 +124,7 @@ func TestEveryMessageKeyUsedExists(t *testing.T) {
 		"evidence.type.":  {string(estimate.EvLocal), string(estimate.EvOtherArea), string(estimate.EvHistory), string(estimate.EvOnline), string(estimate.EvComparable)},
 		"evidence.ratio.": {"category_local", "global", "none"},
 		"bulk.error.":     {vendor.RowBadColumns, vendor.RowBadProduct, vendor.RowBadPrice, vendor.RowBadStock, vendor.RowDuplicate, vendor.RowUnknownProd, vendor.RowNotAllowed},
-		"verr.":           {"name.length", "address.length", "area.required", "area.unknown", "location.required", "phone.format", "opening_hours.length", "price.range", "product.unknown", "product.rejected", "brand.length", "category.required", "category.unknown", "size.format"},
+		"verr.":           {"name.length", "address.length", "area.required", "area.unknown", "location.required", "location.outside", "phone.format", "opening_hours.length", "price.range", "product.unknown", "product.rejected", "brand.length", "category.required", "category.unknown", "size.format"},
 	}
 	for p, suffixes := range dynamic {
 		for _, s := range suffixes {
@@ -275,13 +275,13 @@ func TestStaticAssets(t *testing.T) {
 		t.Fatalf("hashed path = %q", hashed)
 	}
 	rec := get(h, hashed)
-	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/css") {
+	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "public, max-age=31536000, s-maxage=31536000, immutable" || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/css") {
 		t.Errorf("hashed asset: %d %v", rec.Code, rec.Header())
 	}
 	// Plain names work too (Leaflet's CSS references its images relatively)
 	// but are cached only briefly.
 	rec = get(h, "/static/vendor/leaflet/images/marker-icon.png")
-	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "public, max-age=3600" || rec.Header().Get("Content-Type") != "image/png" {
+	if rec.Code != 200 || rec.Header().Get("Cache-Control") != "public, max-age=3600, s-maxage=86400" || rec.Header().Get("Content-Type") != "image/png" {
 		t.Errorf("plain asset: %d %v", rec.Code, rec.Header())
 	}
 	for _, p := range []string{"/static/nope.css", "/static/app.000000000000.css", "/static/"} {
@@ -454,12 +454,13 @@ func TestRobotsLangAndNotFound(t *testing.T) {
 	t.Parallel()
 	h := testServer(t, false)
 	rec := get(h, "/robots.txt")
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Disallow: /vendor/") || !strings.Contains(rec.Body.String(), "User-agent: ponnoKhojBot\nAllow: /demo-shop/") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Disallow: /vendor\n") || !strings.Contains(rec.Body.String(), "Disallow: /admin\n") || !strings.Contains(rec.Body.String(), "Disallow: /internal/\n") || !strings.Contains(rec.Body.String(), "User-agent: ponnoKhojBot\nAllow: /demo-shop/") {
 		t.Errorf("robots.txt = %q", rec.Body.String())
 	}
-	// /favicon.ico points at the hashed SVG icon, which is served as SVG.
+	// /favicon.ico points at the SVG icon by its plain name, which survives a
+	// release (the hashed one does not), and is served as SVG.
 	rec = get(h, "/favicon.ico")
-	if loc := rec.Header().Get("Location"); rec.Code != http.StatusMovedPermanently || !strings.HasPrefix(loc, "/static/favicon.") || !strings.HasSuffix(loc, ".svg") {
+	if loc := rec.Header().Get("Location"); rec.Code != http.StatusFound || loc != "/static/favicon.svg" {
 		t.Errorf("favicon redirect = %d %q", rec.Code, loc)
 	} else if icon := get(h, loc); icon.Code != 200 || icon.Header().Get("Content-Type") != "image/svg+xml" {
 		t.Errorf("favicon = %d %q", icon.Code, icon.Header().Get("Content-Type"))
@@ -727,7 +728,7 @@ func TestGoldenSearchPage(t *testing.T) {
 		}
 		// Estimates are always labelled, shown as a range, with the caveat.
 		disclaimer := map[string]string{LangEn: "the real price may be higher or lower", LangBn: "প্রকৃত দাম এর চেয়ে বেশি বা কম হতে পারে"}[lang]
-		rng := map[string]string{LangEn: "৳389 – ৳428", LangBn: "৳৩৮৯ – ৳৪২৮"}[lang]
+		rng := map[string]string{LangEn: "<span>৳389 –</span> <span>৳428</span>", LangBn: "<span>৳৩৮৯ –</span> <span>৳৪২৮</span>"}[lang]
 		if !strings.Contains(s, disclaimer) || !strings.Contains(s, rng) {
 			t.Errorf("%s: estimate lacks the disclaimer or the range", lang)
 		}
@@ -917,7 +918,8 @@ func TestGoldenVendorAndAdminPages(t *testing.T) {
 		PendingShops: []db.ListShopsByStatusRow{{ID: 3, Name: "Rahim Store", Address: "12 Station Road", AreaEn: "Kotwali", AreaBn: "কোতোয়ালী", OwnerEmail: "rahim@example.com"}},
 		Reports:      []AdminReportVM{{Target: "listing", TargetID: 11, ShopID: 3, ShopName: "Rahim Store", ProductEn: "Miniket Rice 5 kg", Price: 40500, Reason: "wrong_price", Note: "it was 450 in the shop"}},
 		Proposals:    []AdminProposalVM{{ListProposedProductsRow: db.ListProposedProductsRow{ID: 40, NameEn: "Puffed Rice 500 g", NameBn: "মুড়ি ৫০০ গ্রাম", CategoryEn: "Rice & Grains", ProposerEmail: "rahim@example.com"}, Quantity: domain.Quantity{Value: 500, Unit: domain.UnitGram}}},
-		Flagged:      []AdminFlaggedVM{{ID: 12, ProductID: 20, NameEn: "Potato 1 kg", NameBn: "আলু ১ কেজি", ShopID: 3, ShopName: "Rahim Store", Price: 12000}},
+		Suspended:    []db.ListShopsByStatusRow{{ID: 9, Name: "Closed Store", Address: "1 Old Road", AreaEn: "Kotwali", AreaBn: "কোতোয়ালী", OwnerName: "Karim", OwnerEmail: "karim@example.com"}},
+		Flagged:      []AdminFlaggedVM{{ID: 12, ProductID: 20, NameEn: "Potato 1 kg", NameBn: "আলু ১ কেজি", ShopID: 3, ShopName: "Rahim Store", Price: 12000}, {ID: 13, ProductID: 21, NameEn: "Onion 1 kg", NameBn: "পেঁয়াজ ১ কেজি", ShopID: 3, ShopName: "Rahim Store", Price: 8000, Hidden: true}},
 		Sources:      []db.ListSourcesRow{{ID: "demoshop", Name: "ponnoKhoj Demo Shop (fictional)", ComplianceStatus: "demo", Enabled: true, LastSuccessAt: &ok, LastError: "timeout", ConsecutiveFailures: 2}},
 		Audit:        []db.ListAuditRow{{ID: 1, ActorID: &seven, ActorEmail: "admin@ponnokhoj.test", Action: "shop_verified", EntityType: "shop", EntityID: 3, CreatedAt: fixedNow}, {ID: 2, Action: "auto_hide", EntityType: "listing", EntityID: 11, CreatedAt: fixedNow}},
 	}
@@ -931,8 +933,60 @@ func TestGoldenVendorAndAdminPages(t *testing.T) {
 		renderGolden(t, "vendor_product_new.html", lang, "p", ProposeVM{ShopID: 3, Error: "bad", Categories: []db.Category{{ID: 2, NameEn: "Rice", NameBn: "চাল"}}})
 		renderGolden(t, "auth.html", lang, "Log in", AuthVM{Action: "/vendor/login", Error: "Wrong email or password."})
 		renderGolden(t, "auth.html", lang, "Sign up", AuthVM{SignUp: true, Action: "/vendor/signup"})
+		if out := string(renderGolden(t, "auth.html", lang, "Admin login", AuthVM{Admin: true, Action: "/admin/login"})); strings.Contains(out, "/vendor/signup") || !strings.Contains(out, `action="/admin/login"`) {
+			t.Errorf("%s: the admin login offers a sign-up or posts elsewhere", lang)
+		}
 		renderGolden(t, "error.html", lang, "Error 404", errorVM{Message: "gone"})
 		renderGolden(t, "admin.html", lang, "a", AdminVM{})
 		renderGolden(t, "shop.html", lang, "s", ShopVM{Shop: shop})
+	}
+}
+
+func TestCleanText(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"a\x00b":            "ab",
+		"a\xffb":            "ab",
+		"line\r\nline\ttab": "line\r\nline\ttab",
+		"\x1b[31mred\x7f":   "[31mred",
+		"দোকান ৳":           "দোকান ৳",
+	} {
+		if got := cleanText(in); got != want {
+			t.Errorf("cleanText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Signed-out visitors are sent to the entrance of the area they asked for;
+// an HTMX request is told to navigate instead of swapping in a login page.
+func TestSignedOutRedirects(t *testing.T) {
+	t.Parallel()
+	h := testServer(t, false)
+	for path, want := range map[string]string{
+		"/vendor":         "/vendor/login?next=%2Fvendor",
+		"/vendor/shops/1": "/vendor/login?next=%2Fvendor%2Fshops%2F1",
+		"/admin":          "/admin/login?next=%2Fadmin",
+	} {
+		rec := get(h, path)
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != want {
+			t.Errorf("GET %s = %d %q, want a redirect to %q", path, rec.Code, rec.Header().Get("Location"), want)
+		}
+		if rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("X-Robots-Tag") == "" {
+			t.Errorf("GET %s may be cached or indexed: %v", path, rec.Header())
+		}
+	}
+	for current, want := range map[string]string{
+		"http://localhost:8080/vendor/shops/1?pq=rice": "/vendor/login?next=%2Fvendor%2Fshops%2F1%3Fpq%3Drice",
+		"":                       "/vendor/login",
+		"https://evil.test//x.y": "/vendor/login",
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/vendor/shops/1/listings", strings.NewReader("price=1"))
+		req.Header.Set("HX-Request", "true")
+		req.Header.Set("HX-Current-URL", current)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized || rec.Header().Get("HX-Redirect") != want || rec.Body.Len() != 0 {
+			t.Errorf("HTMX from %q = %d, HX-Redirect %q, want 401 and %q", current, rec.Code, rec.Header().Get("HX-Redirect"), want)
+		}
 	}
 }

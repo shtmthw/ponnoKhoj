@@ -266,6 +266,7 @@ Mobile-first, one column, inside a 76rem container with a 16px gutter (24px from
 - **Results:** query bar, place line, product title, the segmented source tabs, then the price board, then hairline price lists per source. From 64rem a sticky map rail (19 to 25rem) sits beside the list; the shop page uses the same split.
 - **Board:** one column below 30rem, where each cell reads as a short line (name left, price right); side by side from 30rem.
 - **Rows:** a two-column grid, name and address left, price column right; from a 40rem container the price and action sit in one line with a 7rem price column.
+- **Candidate chips:** on phones the other matches stay on one line that scrolls sideways and bleeds to the screen's edge, so a dozen of them never push the prices off the first screen.
 - **Tables:** on phones, tables marked as cards collapse into one block per row (lead left, figure right, labelled fields below).
 - **Rhythm:** 0.5, 0.75, 1, 1.25 and 1.5rem steps; panels 16px padding (about 22 to 24px from 48rem); rows 15px vertical padding.
 

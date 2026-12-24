@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
@@ -108,6 +109,11 @@ type Observer interface {
 	ObserveHTTP(route, method string, status int, elapsed time.Duration)
 }
 
+// statusClientClosed is how a request is recorded whose client went away
+// before the answer (nginx's 499). http.TimeoutHandler answers those with a
+// 503 nobody receives, which would count as a server error.
+const statusClientClosed = 499
+
 // Observe assigns a request ID, logs the request, records metrics and opens a
 // tracing span. It logs the URL path only: query strings can carry shopper
 // coordinates and must never reach the logs.
@@ -129,6 +135,9 @@ func Observe(log *slog.Logger, obs Observer, tracer trace.Tracer, clientIP func(
 				route = "unmatched"
 			}
 			elapsed := time.Since(start)
+			if rec.status == http.StatusServiceUnavailable && errors.Is(r.Context().Err(), context.Canceled) {
+				rec.status = statusClientClosed
+			}
 			span.SetName(route)
 			span.SetAttributes(attribute.Int("http.response.status_code", rec.status), attribute.String("http.route", route))
 			if obs != nil {
@@ -203,10 +212,28 @@ func recoverPanic(log *slog.Logger, w http.ResponseWriter, r *http.Request) {
 
 // Timeout bounds how long a handler may run.
 func Timeout(d time.Duration) Middleware {
+	return TimeoutFunc(func(*http.Request) time.Duration { return d })
+}
+
+// TimeoutFunc bounds each request by limit(r), so a route that legitimately
+// takes long (a bulk upload, a request that waits for background work) can
+// have more time than the rest. The connection's deadlines move along with
+// it: past its read deadline net/http would cancel the request's context.
+func TimeoutFunc(limit func(*http.Request) time.Duration) Middleware {
 	return func(next http.Handler) http.Handler {
-		return http.TimeoutHandler(next, d, "request timed out")
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			d := limit(r)
+			// Best effort: a test recorder has no deadline to set.
+			rc := http.NewResponseController(w)
+			_ = rc.SetReadDeadline(time.Now().Add(d))
+			_ = rc.SetWriteDeadline(time.Now().Add(d + writeGrace))
+			http.TimeoutHandler(next, d, "request timed out").ServeHTTP(w, r)
+		})
 	}
 }
+
+// writeGrace is how long a response may take to send once it is ready.
+const writeGrace = 15 * time.Second
 
 // BodyLimit caps the request body for every request. Routes that accept
 // uploads apply their own, larger, explicit limit on top of the reader.

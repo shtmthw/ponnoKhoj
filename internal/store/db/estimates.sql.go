@@ -432,6 +432,23 @@ func (q *Queries) GetEstimate(ctx context.Context, arg GetEstimateParams) (Estim
 	return i, err
 }
 
+const getEstimateStatus = `-- name: GetEstimateStatus :one
+SELECT status FROM estimates WHERE product_id = $1 AND cell = $2 AND radius_m = $3
+`
+
+type GetEstimateStatusParams struct {
+	ProductID int64
+	Cell      string
+	RadiusM   int32
+}
+
+func (q *Queries) GetEstimateStatus(ctx context.Context, arg GetEstimateStatusParams) (string, error) {
+	row := q.db.QueryRow(ctx, getEstimateStatus, arg.ProductID, arg.Cell, arg.RadiusM)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const onlineOfflinePairs = `-- name: OnlineOfflinePairs :many
 WITH local_prices AS (
     SELECT l.product_id,

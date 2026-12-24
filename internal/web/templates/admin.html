@@ -22,10 +22,10 @@
           <span class="small muted">{{.Address}} · {{$L.Name .AreaEn .AreaBn}}{{if .ParentAreaEn}}, {{$L.Name .ParentAreaEn .ParentAreaBn}}{{end}}{{if .Phone}} · {{.Phone}}{{end}}{{if .OpeningHours}} · {{.OpeningHours}}{{end}}</span><br>
           <span class="tiny muted">{{$L.T "admin.submitted"}} {{$L.Ago .CreatedAt}} · <a href="https://www.openstreetmap.org/?mlat={{.Lat}}&amp;mlon={{.Lng}}#map=17/{{.Lat}}/{{.Lng}}" rel="noopener noreferrer" target="_blank">{{$L.T "admin.see_pin"}}</a></span></td>
         <td class="full" data-label="{{$L.T "admin.owner"}}">{{.OwnerName}}<br><span class="small muted">{{.OwnerEmail}}</span></td>
-        <td class="actions full">
+        <td class="full"><div class="actions">
           <form method="post" action="/admin/shops/{{.ID}}/status"><input type="hidden" name="status" value="verified"><button class="btn small" type="submit">{{$L.T "admin.verify"}}</button></form>
           <details class="confirm"><summary class="small">{{$L.T "admin.suspend"}}</summary><form method="post" action="/admin/shops/{{.ID}}/status"><input type="hidden" name="status" value="suspended"><button class="btn danger solid small" type="submit">{{$L.T "admin.suspend_yes"}}</button></form></details>
-        </td>
+        </div></td>
       </tr>
     {{end}}
     </tbody>
@@ -33,21 +33,39 @@
   {{else}}<p class="muted quiet-note">{{template "ico" "check"}}<span>{{$L.T "admin.empty"}}</span></p>{{end}}
 </section>
 
+{{if $d.Suspended}}
+<section class="card" aria-labelledby="suspended-h">
+  <h2 id="suspended-h">{{$L.T "admin.suspended_shops"}} ({{$L.Num (len $d.Suspended)}})</h2>
+  <div class="table-scroll"><table class="cards">
+    <thead><tr><th scope="col">{{$L.T "table.shop"}}</th><th scope="col">{{$L.T "admin.owner"}}</th><th scope="col"><span class="sr-only">{{$L.T "table.actions"}}</span></th></tr></thead>
+    <tbody>
+    {{range $d.Suspended}}
+      <tr>
+        <td class="lead"><a href="/shops/{{.ID}}"><strong>{{.Name}}</strong></a><br><span class="small muted">{{.Address}} · {{$L.Name .AreaEn .AreaBn}}</span></td>
+        <td class="full" data-label="{{$L.T "admin.owner"}}">{{.OwnerName}}<br><span class="small muted">{{.OwnerEmail}}</span></td>
+        <td class="end"><div class="actions"><form method="post" action="/admin/shops/{{.ID}}/status"><input type="hidden" name="status" value="verified"><button class="btn secondary small" type="submit">{{$L.T "admin.restore"}}</button></form></div></td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table></div>
+</section>
+{{end}}
+
 <section class="card{{if not $d.Reports}} quiet{{end}}" aria-labelledby="reports-h">
   <h2 id="reports-h">{{$L.T "admin.reports"}} ({{$L.Num (len $d.Reports)}})</h2>
   {{if $d.Reports}}
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="cards">
     <thead><tr><th scope="col">{{$L.T "admin.target"}}</th><th scope="col">{{$L.T "report.reason"}}</th><th scope="col">{{$L.T "report.note"}}</th><th scope="col"><span class="sr-only">{{$L.T "table.actions"}}</span></th></tr></thead>
     <tbody>
     {{range $d.Reports}}
       <tr>
-        <td><a href="/shops/{{.ShopID}}">{{.ShopName}}</a>{{if .ProductEn}}<br><span class="small">{{.ProductEn}} — {{$L.Money .Price}}</span>{{end}}</td>
-        <td>{{$L.T (printf "report.reason.%s" .Reason)}}</td>
-        <td>{{.Note}}</td>
-        <td class="actions">
+        <td class="lead full"><a href="/shops/{{.ShopID}}">{{.ShopName}}</a>{{if .ProductEn}}<br><span class="small">{{.ProductEn}} — {{$L.Money .Price}}</span>{{end}}</td>
+        <td data-label="{{$L.T "report.reason"}}">{{$L.T (printf "report.reason.%s" .Reason)}}</td>
+        <td class="full"{{if .Note}} data-label="{{$L.T "report.note"}}"{{end}}>{{.Note}}</td>
+        <td class="full"><div class="actions">
           <form method="post" action="/admin/reports/resolve"><input type="hidden" name="target" value="{{.Target}}"><input type="hidden" name="id" value="{{.TargetID}}"><input type="hidden" name="uphold" value="1"><button class="btn danger small" type="submit">{{$L.T "admin.uphold"}}</button></form>
           <form method="post" action="/admin/reports/resolve"><input type="hidden" name="target" value="{{.Target}}"><input type="hidden" name="id" value="{{.TargetID}}"><input type="hidden" name="uphold" value="0"><button class="btn secondary small" type="submit">{{$L.T "admin.dismiss"}}</button></form>
-        </td>
+        </div></td>
       </tr>
     {{end}}
     </tbody>
@@ -58,17 +76,17 @@
 <section class="card{{if not $d.Proposals}} quiet{{end}}" aria-labelledby="proposals-h">
   <h2 id="proposals-h">{{$L.T "admin.proposals"}} ({{$L.Num (len $d.Proposals)}})</h2>
   {{if $d.Proposals}}
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="cards">
     <thead><tr><th scope="col">{{$L.T "table.product"}}</th><th scope="col">{{$L.T "search.category"}}</th><th scope="col">{{$L.T "admin.owner"}}</th><th scope="col"><span class="sr-only">{{$L.T "table.actions"}}</span></th></tr></thead>
     <tbody>
     {{range $d.Proposals}}
       <tr>
-        <td><strong>{{.NameEn}}</strong> / <span lang="bn">{{.NameBn}}</span><br><span class="small muted">{{.Brand}} {{.Model}} · {{$L.Qty .Quantity}}</span></td>
-        <td>{{.CategoryEn}}</td><td>{{.ProposerEmail}}</td>
-        <td class="actions">
+        <td class="lead full"><strong>{{.NameEn}}</strong> / <span lang="bn">{{.NameBn}}</span><br><span class="small muted">{{with .Brand}}{{.}} · {{end}}{{with .Model}}{{.}} · {{end}}{{$L.Qty .Quantity}}</span></td>
+        <td data-label="{{$L.T "search.category"}}">{{.CategoryEn}}</td><td class="full" data-label="{{$L.T "admin.owner"}}">{{.ProposerEmail}}</td>
+        <td class="full"><div class="actions">
           <form method="post" action="/admin/products/{{.ID}}/review"><input type="hidden" name="approve" value="1"><button class="btn small" type="submit">{{$L.T "admin.approve"}}</button></form>
           <form method="post" action="/admin/products/{{.ID}}/review"><input type="hidden" name="approve" value="0"><button class="btn danger small" type="submit">{{$L.T "admin.reject"}}</button></form>
-        </td>
+        </div></td>
       </tr>
     {{end}}
     </tbody>
@@ -80,18 +98,18 @@
   <h2 id="anomalies-h">{{$L.T "admin.anomalies"}} ({{$L.Num (len $d.Flagged)}})</h2>
   <p class="small muted">{{$L.T "admin.anomalies_hint"}}</p>
   {{if $d.Flagged}}
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="cards">
     <thead><tr><th scope="col">{{$L.T "table.product"}}</th><th scope="col">{{$L.T "table.shop"}}</th><th scope="col" class="num">{{$L.T "table.price"}}</th><th scope="col"><span class="sr-only">{{$L.T "table.actions"}}</span></th></tr></thead>
     <tbody>
     {{range $d.Flagged}}
       <tr>
-        <td><a href="/search?product={{.ProductID}}&amp;mode=all">{{$L.Name .NameEn .NameBn}}</a></td>
-        <td><a href="/shops/{{.ShopID}}">{{.ShopName}}</a></td>
-        <td class="num">{{$L.Money .Price}}</td>
-        <td class="actions">
+        <td class="lead"><a href="/search?product={{.ProductID}}&amp;mode=all">{{$L.Name .NameEn .NameBn}}</a>{{if .Hidden}} <span class="badge hidden">{{$L.T "admin.was_hidden"}}</span>{{end}}</td>
+        <td class="full" data-label="{{$L.T "table.shop"}}"><a href="/shops/{{.ShopID}}">{{.ShopName}}</a></td>
+        <td class="num end"><strong>{{$L.Money .Price}}</strong></td>
+        <td class="full"><div class="actions">
           <form method="post" action="/admin/listings/{{.ID}}/anomaly"><input type="hidden" name="hide" value="0"><button class="btn small" type="submit">{{$L.T "admin.price_ok"}}</button></form>
           <details class="confirm"><summary class="small">{{$L.T "admin.price_wrong"}}</summary><form method="post" action="/admin/listings/{{.ID}}/anomaly"><input type="hidden" name="hide" value="1"><button class="btn danger solid small" type="submit">{{$L.T "admin.hide_yes"}}</button></form></details>
-        </td>
+        </div></td>
       </tr>
     {{end}}
     </tbody>
@@ -117,10 +135,10 @@
   <h2 id="audit-h">{{$L.T "admin.audit"}}</h2>
   <p class="muted small">{{$L.T "admin.audit_note"}}</p>
   {{if not $d.Audit}}<p class="muted">{{$L.T "admin.audit_empty"}}</p>{{else}}
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="cards">
     <thead><tr><th scope="col">{{$L.T "admin.when"}}</th><th scope="col">{{$L.T "admin.who"}}</th><th scope="col">{{$L.T "admin.action"}}</th><th scope="col">{{$L.T "admin.target"}}</th></tr></thead>
     <tbody>
-    {{range $d.Audit}}<tr><td class="small">{{$L.Date .CreatedAt}}</td><td class="small">{{if .ActorEmail}}{{.ActorEmail}}{{else}}{{$L.T "admin.system"}}{{end}}</td><td>{{.Action}}</td><td>{{.EntityType}} #{{.EntityID}}</td></tr>{{end}}
+    {{range $d.Audit}}<tr><td class="small full">{{$L.Date .CreatedAt}}</td><td class="small full">{{if .ActorEmail}}{{.ActorEmail}}{{else}}{{$L.T "admin.system"}}{{end}}</td><td class="lead">{{.Action}}</td><td class="end">{{.EntityType}} #{{.EntityID}}</td></tr>{{end}}
     </tbody>
   </table></div>{{end}}
 </section>

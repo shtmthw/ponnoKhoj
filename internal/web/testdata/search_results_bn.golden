@@ -15,7 +15,8 @@
 <script src="/static/vendor/htmx/htmx.min.HASH.js" defer></script>
 <script src="/static/app.HASH.js" defer></script>
 </head>
-<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css">
+<body data-map-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-tile-attribution="© OpenStreetMap contributors" data-leaflet-js="/static/vendor/leaflet/leaflet.HASH.js" data-leaflet-css="/static/vendor/leaflet/leaflet.HASH.css"
+  data-msg-failed="কাজটি হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।" data-msg-limited="অনেক বেশি অনুরোধ এসেছে। একটু অপেক্ষা করে আবার চেষ্টা করুন।" data-msg-close="বন্ধ করুন">
 <a class="skip" href="#main">মূল অংশে যান</a>
 <header class="site-header">
   <div class="wrap header-row">
@@ -88,7 +89,7 @@
 
   <div class="where-panel" data-where="point">
     <div class="point-head">
-      <button class="btn secondary small" type="button" data-geolocate="picker" data-failed-text="আপনার অবস্থান পাওয়া যায়নি" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>আমার অবস্থান ব্যবহার করুন</span></button>
+      <button class="btn secondary small" type="button" data-geolocate="picker" data-failed-text="আপনার অবস্থান পাওয়া যায়নি" data-busy-text="অবস্থান খোঁজা হচ্ছে…" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg><span>আমার অবস্থান ব্যবহার করুন</span></button>
       <p class="hint">মানচিত্রে চাপ দিয়ে পিন বসান, অথবা ডিভাইসের অবস্থান ব্যবহার করুন। শুধু মোটামুটি (~১ কিমি) এলাকা সংরক্ষণ করা হয়।</p>
     </div>
     <div id="picker" class="map picker" data-map data-lat="22.335109" data-lng="91.834073" data-zoom="12" data-lat-input="lat" data-lng-input="lng" data-where-input="where-point" role="application" aria-label="খোঁজার অবস্থান বাছাইয়ের মানচিত্র"></div>
@@ -135,7 +136,7 @@
         
           <div class="matches">
             <p class="matches-label" id="cands">সবচেয়ে মিল থাকা পণ্যের দাম দেখানো হচ্ছে। অন্যান্য মিল:</p>
-            <ul class="chips" aria-labelledby="cands">
+            <ul class="chips chips-row" aria-labelledby="cands">
               <li><a href="/search?product=1" aria-current="true">মিনিকেট চাল ৫ কেজি</a></li><li><a href="/search?product=2">মিনিকেট চাল ১ কেজি</a></li>
             </ul>
           </div>
@@ -177,7 +178,7 @@
 
 <a class="cell src-estimate" href="#estimate" id="board-estimate">
   <span class="cell-head"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 17h18"/><path d="M7 17v-4"/><path d="M17 17v-4"/><path d="M7 13h10"/><path d="M12 9.5V5"/><circle cx="12" cy="11" r="1.6"/></svg>এআই মূল্য অনুমান</span>
-  <span class="cell-value price">৳৩৮৯–৳৪২৮</span>
+  <span class="cell-value price"><span>৳৩৮৯–</span><wbr><span>৳৪২৮</span></span>
     <span class="cell-sub">আস্থা: মাঝারি</span>
   
 </a>
@@ -269,7 +270,7 @@
       
 
 <section id="online" class="panel" aria-labelledby="online-h" aria-live="polite"
-  hx-get="/online?back=%2Fsearch%3Flat%3D22.335109%26lng%3D91.834073%26mode%3Dall%26q%3Dminiket%2Brice%2B5kg%26radius%3D3000%26where%3Dpoint&amp;n=1&amp;product=1" hx-trigger="every 3s" hx-swap="outerHTML">
+  hx-get="/online?back=%2Fsearch%3Flat%3D22.335109%26lng%3D91.834073%26mode%3Dall%26q%3Dminiket%2Brice%2B5kg%26radius%3D3000%26where%3Dpoint&amp;n=1&amp;product=1" hx-trigger="every 3s" hx-sync="this:drop" hx-swap="outerHTML">
   <div class="panel-head">
     <h2 id="online-h"><span class="h-ico src-online"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.3 3.5 5.2 3.5 8.5s-1.1 6.2-3.5 8.5c-2.4-2.3-3.5-5.2-3.5-8.5s1.1-6.2 3.5-8.5Z"/></svg></span>অনলাইনের দাম</h2>
     <span class="panel-count">১টি অফার</span>
@@ -321,7 +322,7 @@
   
     <div class="est-result">
       <div class="est-figure">
-        <p class="range">৳৩৮৯ – ৳৪২৮</p>
+        <p class="range"><span>৳৩৮৯ –</span> <span>৳৪২৮</span></p>
         <div class="range-track" aria-hidden="true"><span class="range-dot" data-pos="41"></span></div>
         <div class="range-ends" aria-hidden="true"><span>কম</span><span>বেশি</span></div>
       </div>

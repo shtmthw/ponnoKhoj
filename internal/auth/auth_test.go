@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/shtmthw/ponnoKhoj/internal/domain"
 )
 
 func TestHashAndVerifyPassword(t *testing.T) {
@@ -121,7 +123,7 @@ func TestCookies(t *testing.T) {
 	for _, secure := range []bool{true, false} {
 		s := &Service{cfg: Config{SessionTTL: time.Hour, CookieSecure: secure}}
 		rec := httptest.NewRecorder()
-		s.SetSessionCookie(rec, "tok")
+		s.SetSessionCookie(rec, "tok", domain.RoleVendor)
 		c := rec.Result().Cookies()[0]
 		wantName := "pk_session"
 		if secure {
