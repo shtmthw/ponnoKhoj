@@ -121,7 +121,7 @@ database migrations (`migrate`) and the seeder (`seed`).
 
 ### Quick start: run it on your machine
 
-You need **Go 1.27.4** or newer and **Docker** (only for the database; any PostgreSQL 17 with PostGIS and pg_trgm works).
+You need **Go 1.27.5** or newer and **Docker** (only for the database; any PostgreSQL 17 with PostGIS and pg_trgm works).
 
 **1. Start a database.** PostgreSQL 17 with PostGIS; pg_trgm ships with Postgres.
 
