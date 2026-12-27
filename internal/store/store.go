@@ -53,6 +53,7 @@ func Open(ctx context.Context, databaseURL string, maxConns int32) (*Store, erro
 	cfg.MaxConnLifetime = 30 * time.Minute
 	cfg.MaxConnIdleTime = 5 * time.Minute
 	cfg.ConnConfig.RuntimeParams["application_name"] = "ponnokhoj"
+	cfg.ConnConfig.LookupFunc = cachedLookup(cfg.ConnConfig.LookupFunc, time.Now)
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("store: create pool: %w", err)
