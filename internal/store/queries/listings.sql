@@ -190,3 +190,36 @@ UPDATE listings SET auto_hidden = @auto_hidden WHERE id = @id;
 
 -- name: CountListings :one
 SELECT count(*) FROM listings;
+
+-- name: MedianOfferPrices :many
+-- What each product sells for online right now; the demo shops' prices are
+-- set around it.
+SELECT o.product_id, p.category_id, percentile_cont(0.5) WITHIN GROUP (ORDER BY o.price_poisha)::bigint AS price_poisha
+FROM offers o
+JOIN products p ON p.id = o.product_id
+WHERE p.status = 'active' AND o.observed_at >= @observed_since
+GROUP BY o.product_id, p.category_id
+ORDER BY o.product_id;
+
+-- name: UpsertDemoListings :execrows
+-- Writes one demo shop's listings in one statement; used by the seeder only.
+INSERT INTO listings (shop_id, product_id, price_poisha, unit, in_stock, updated_at)
+SELECT @shop_id::bigint, p.id, x.price, p.unit, x.in_stock, now() - x.age_minutes * interval '1 minute'
+FROM (SELECT unnest(@product_ids::bigint[]) AS product_id, unnest(@prices::bigint[]) AS price,
+             unnest(@in_stock::boolean[]) AS in_stock, unnest(@age_minutes::int[]) AS age_minutes) x
+JOIN products p ON p.id = x.product_id
+ON CONFLICT (shop_id, product_id) DO UPDATE
+SET price_poisha = EXCLUDED.price_poisha, in_stock = EXCLUDED.in_stock, updated_at = EXCLUDED.updated_at;
+
+-- name: RenewDemoListings :execrows
+-- Demo shops have no owner to confirm their prices. Without this they would
+-- turn stale after a week and vanish after a month. Spread over five days so
+-- that they do not all carry the same date.
+UPDATE listings l SET updated_at = now() - ((l.id % 120) * interval '1 hour')
+FROM shops s JOIN users u ON u.id = s.owner_id
+WHERE s.id = l.shop_id AND s.is_demo AND u.email = @owner_email AND l.updated_at < now() - interval '6 days';
+
+-- name: DeleteDemoShops :execrows
+-- Removes the demo shops of one owner; their listings and history go too.
+DELETE FROM shops s USING users u
+WHERE u.id = s.owner_id AND s.is_demo AND u.email = @owner_email;

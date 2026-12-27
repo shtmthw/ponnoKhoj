@@ -59,6 +59,8 @@ go run ./cmd/ponnokhoj admin create --email you@example.com      # asks for a pa
 
 `seed` makes over a thousand small writes, so give it a few minutes over a long distance. Run it again after a release that changes the catalogue or the search vocabulary. `admin create` on an existing account resets its password, makes it an admin and signs it out everywhere.
 
+To fill an empty site, `go run ./cmd/ponnokhoj seed --demo-shops 200` adds 200 fictional shops across Dhaka and Chattogram. They are labelled "Demo", priced within a few percent of the current online prices, and estimates that use them say so. Nobody can sign in as their owner, so unlike `seed --demo` this is safe on a public site. Remove them with `seed --remove-demo-shops` once real shops have joined.
+
 Then check `https://<your-site>/readyz` (it should say `ready`) and sign in at `/admin/login`.
 
 ## How it works without a worker
@@ -66,7 +68,7 @@ Then check `https://<your-site>/readyz` (it should say `ready`) and sign in at `
 Elsewhere a separate `ponnokhoj worker` process refreshes online prices and computes estimates. Vercel runs the server only while it answers requests, so here (`SERVERLESS=true`, the default on Vercel) those requests do the work:
 
 - A search still answers at once from the cache. When its prices are stale, or someone asks for an estimate, the page polls as it always has, and the poll runs the queued job and answers with the result.
-- Once an hour `/internal/cron` does the housekeeping: expired sessions and estimates, stale prices of products people look for, and jobs whose instance was stopped halfway.
+- Once an hour `/internal/cron` does the housekeeping: expired sessions and estimates, stale online prices (products people look for first, then the longest unread), the dates of demo shops' prices, and jobs whose instance was stopped halfway.
 - Only one instance at a time reads the online shops (a lease in Postgres), so the one-page-per-five-seconds promise to each shop holds however many instances run.
 - Limits on sign-in, estimates and reports are counted in Postgres, because instances come and go.
 

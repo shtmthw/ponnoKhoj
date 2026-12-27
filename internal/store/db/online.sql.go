@@ -71,6 +71,44 @@ func (q *Queries) GetProductRefresh(ctx context.Context, productID int64) (Produ
 	return i, err
 }
 
+const listIdleProductsToRefresh = `-- name: ListIdleProductsToRefresh :many
+SELECT p.id FROM products p
+LEFT JOIN product_refreshes r ON r.product_id = p.id
+WHERE p.status = 'active'
+  AND (r.last_attempt_at IS NULL OR r.last_attempt_at < $1)
+  AND EXISTS (SELECT 1 FROM product_source_urls psu JOIN online_sources src ON src.id = psu.source_id
+              WHERE psu.product_id = p.id AND src.enabled)
+ORDER BY r.last_attempt_at NULLS FIRST, p.id
+LIMIT $2::int
+`
+
+type ListIdleProductsToRefreshParams struct {
+	IdleBefore *time.Time
+	MaxResults int32
+}
+
+// Scheduled refresh of the products nobody asked for lately, the longest
+// unread first, so that a first search finds prices instead of waiting.
+func (q *Queries) ListIdleProductsToRefresh(ctx context.Context, arg ListIdleProductsToRefreshParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listIdleProductsToRefresh, arg.IdleBefore, arg.MaxResults)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOffersByProduct = `-- name: ListOffersByProduct :many
 SELECT o.id, o.source_id, src.name AS source_name, src.compliance_status, o.url, o.title, o.price_poisha,
        o.in_stock, o.match_confidence, o.observed_at
@@ -133,6 +171,67 @@ func (q *Queries) ListOffersByProduct(ctx context.Context, arg ListOffersByProdu
 	return items, nil
 }
 
+const listOffersByProducts = `-- name: ListOffersByProducts :many
+SELECT o.product_id, o.id, o.source_id, src.name AS source_name, src.compliance_status, o.url, o.title,
+       o.price_poisha, o.in_stock, o.observed_at
+FROM offers o
+JOIN online_sources src ON src.id = o.source_id
+WHERE o.product_id = ANY($1::bigint[]) AND src.enabled AND o.observed_at >= $2
+ORDER BY o.product_id, o.price_poisha, o.id
+LIMIT $3::int
+`
+
+type ListOffersByProductsParams struct {
+	ProductIds    []int64
+	ObservedSince time.Time
+	MaxResults    int32
+}
+
+type ListOffersByProductsRow struct {
+	ProductID        int64
+	ID               int64
+	SourceID         string
+	SourceName       string
+	ComplianceStatus string
+	Url              string
+	Title            string
+	PricePoisha      int64
+	InStock          bool
+	ObservedAt       time.Time
+}
+
+// Cached offers of several products at once, each product's cheapest first.
+func (q *Queries) ListOffersByProducts(ctx context.Context, arg ListOffersByProductsParams) ([]ListOffersByProductsRow, error) {
+	rows, err := q.db.Query(ctx, listOffersByProducts, arg.ProductIds, arg.ObservedSince, arg.MaxResults)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOffersByProductsRow{}
+	for rows.Next() {
+		var i ListOffersByProductsRow
+		if err := rows.Scan(
+			&i.ProductID,
+			&i.ID,
+			&i.SourceID,
+			&i.SourceName,
+			&i.ComplianceStatus,
+			&i.Url,
+			&i.Title,
+			&i.PricePoisha,
+			&i.InStock,
+			&i.ObservedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProductSourceURLs = `-- name: ListProductSourceURLs :many
 SELECT url FROM product_source_urls
 WHERE product_id = $1 AND source_id = $2
@@ -179,7 +278,7 @@ type ListProductsNeedingRefreshParams struct {
 }
 
 // Scheduled refresh: products shoppers asked for recently whose online
-// prices are stale. Products nobody asks for any more are left alone.
+// prices are stale. The rest are kept warm by ListIdleProductsToRefresh.
 func (q *Queries) ListProductsNeedingRefresh(ctx context.Context, arg ListProductsNeedingRefreshParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, listProductsNeedingRefresh, arg.RequestedSince, arg.StaleBefore, arg.MaxResults)
 	if err != nil {

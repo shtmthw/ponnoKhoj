@@ -34,7 +34,7 @@ DELETE FROM estimates WHERE expires_at <= now() - interval '1 day';
 -- Trustworthy listings of one product between two distances from a point.
 -- Unreviewed anomaly-flagged listings are never evidence.
 SELECT l.id, l.shop_id, l.price_poisha, l.updated_at,
-       ST_Distance(s.location, pk_point(@lat, @lng))::float8 AS distance_m
+       ST_Distance(s.location, pk_point(@lat, @lng))::float8 AS distance_m, s.is_demo
 FROM listings l
 JOIN shops s ON s.id = l.shop_id
 WHERE l.product_id = @product_id
@@ -51,7 +51,7 @@ LIMIT @max_results::int;
 -- search location's nearest district. The seed dataset has no urban/rural
 -- metadata, so "similar areas" is approximated by administrative proximity.
 SELECT l.id, l.shop_id, l.price_poisha, l.updated_at,
-       ST_Distance(s.location, pk_point(@lat, @lng))::float8 AS distance_m
+       ST_Distance(s.location, pk_point(@lat, @lng))::float8 AS distance_m, s.is_demo
 FROM listings l
 JOIN shops s ON s.id = l.shop_id
 JOIN areas shop_area ON shop_area.id = s.area_id
@@ -78,7 +78,7 @@ LIMIT @max_results::int;
 -- Local listings of other products in the same category with the same unit
 -- and a similar size. The caller rescales each price to the target size.
 SELECT l.id, l.shop_id, l.price_poisha, l.updated_at, p.quantity,
-       ST_Distance(s.location, pk_point(@lat, @lng))::float8 AS distance_m
+       ST_Distance(s.location, pk_point(@lat, @lng))::float8 AS distance_m, s.is_demo
 FROM listings l
 JOIN shops s ON s.id = l.shop_id
 JOIN products p ON p.id = l.product_id
@@ -94,7 +94,7 @@ LIMIT @max_results::int;
 -- name: EvidenceHistory :many
 -- Past prices of the product at nearby shops (superseded listing prices).
 SELECT h.id, h.shop_id, h.price_poisha, h.recorded_at,
-       ST_Distance(s.location, pk_point(@lat, @lng))::float8 AS distance_m
+       ST_Distance(s.location, pk_point(@lat, @lng))::float8 AS distance_m, s.is_demo
 FROM listing_price_history h
 JOIN shops s ON s.id = h.shop_id
 JOIN listings l ON l.id = h.listing_id

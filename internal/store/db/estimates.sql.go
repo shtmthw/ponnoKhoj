@@ -57,7 +57,7 @@ func (q *Queries) DeleteExpiredEstimates(ctx context.Context) (int64, error) {
 
 const evidenceComparables = `-- name: EvidenceComparables :many
 SELECT l.id, l.shop_id, l.price_poisha, l.updated_at, p.quantity,
-       ST_Distance(s.location, pk_point($1, $2))::float8 AS distance_m
+       ST_Distance(s.location, pk_point($1, $2))::float8 AS distance_m, s.is_demo
 FROM listings l
 JOIN shops s ON s.id = l.shop_id
 JOIN products p ON p.id = l.product_id
@@ -91,6 +91,7 @@ type EvidenceComparablesRow struct {
 	UpdatedAt   time.Time
 	Quantity    int64
 	DistanceM   float64
+	IsDemo      bool
 }
 
 // Local listings of other products in the same category with the same unit
@@ -122,6 +123,7 @@ func (q *Queries) EvidenceComparables(ctx context.Context, arg EvidenceComparabl
 			&i.UpdatedAt,
 			&i.Quantity,
 			&i.DistanceM,
+			&i.IsDemo,
 		); err != nil {
 			return nil, err
 		}
@@ -135,7 +137,7 @@ func (q *Queries) EvidenceComparables(ctx context.Context, arg EvidenceComparabl
 
 const evidenceHistory = `-- name: EvidenceHistory :many
 SELECT h.id, h.shop_id, h.price_poisha, h.recorded_at,
-       ST_Distance(s.location, pk_point($1, $2))::float8 AS distance_m
+       ST_Distance(s.location, pk_point($1, $2))::float8 AS distance_m, s.is_demo
 FROM listing_price_history h
 JOIN shops s ON s.id = h.shop_id
 JOIN listings l ON l.id = h.listing_id
@@ -163,6 +165,7 @@ type EvidenceHistoryRow struct {
 	PricePoisha int64
 	RecordedAt  time.Time
 	DistanceM   float64
+	IsDemo      bool
 }
 
 // Past prices of the product at nearby shops (superseded listing prices).
@@ -188,6 +191,7 @@ func (q *Queries) EvidenceHistory(ctx context.Context, arg EvidenceHistoryParams
 			&i.PricePoisha,
 			&i.RecordedAt,
 			&i.DistanceM,
+			&i.IsDemo,
 		); err != nil {
 			return nil, err
 		}
@@ -201,7 +205,7 @@ func (q *Queries) EvidenceHistory(ctx context.Context, arg EvidenceHistoryParams
 
 const evidenceListings = `-- name: EvidenceListings :many
 SELECT l.id, l.shop_id, l.price_poisha, l.updated_at,
-       ST_Distance(s.location, pk_point($1, $2))::float8 AS distance_m
+       ST_Distance(s.location, pk_point($1, $2))::float8 AS distance_m, s.is_demo
 FROM listings l
 JOIN shops s ON s.id = l.shop_id
 WHERE l.product_id = $3
@@ -230,6 +234,7 @@ type EvidenceListingsRow struct {
 	PricePoisha int64
 	UpdatedAt   time.Time
 	DistanceM   float64
+	IsDemo      bool
 }
 
 // Trustworthy listings of one product between two distances from a point.
@@ -257,6 +262,7 @@ func (q *Queries) EvidenceListings(ctx context.Context, arg EvidenceListingsPara
 			&i.PricePoisha,
 			&i.UpdatedAt,
 			&i.DistanceM,
+			&i.IsDemo,
 		); err != nil {
 			return nil, err
 		}
@@ -324,7 +330,7 @@ func (q *Queries) EvidenceOffers(ctx context.Context, arg EvidenceOffersParams) 
 
 const evidenceOtherAreaListings = `-- name: EvidenceOtherAreaListings :many
 SELECT l.id, l.shop_id, l.price_poisha, l.updated_at,
-       ST_Distance(s.location, pk_point($1, $2))::float8 AS distance_m
+       ST_Distance(s.location, pk_point($1, $2))::float8 AS distance_m, s.is_demo
 FROM listings l
 JOIN shops s ON s.id = l.shop_id
 JOIN areas shop_area ON shop_area.id = s.area_id
@@ -355,6 +361,7 @@ type EvidenceOtherAreaListingsRow struct {
 	PricePoisha int64
 	UpdatedAt   time.Time
 	DistanceM   float64
+	IsDemo      bool
 }
 
 // The same product further away, in districts of the same division as the
@@ -383,6 +390,7 @@ func (q *Queries) EvidenceOtherAreaListings(ctx context.Context, arg EvidenceOth
 			&i.PricePoisha,
 			&i.UpdatedAt,
 			&i.DistanceM,
+			&i.IsDemo,
 		); err != nil {
 			return nil, err
 		}

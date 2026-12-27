@@ -735,6 +735,59 @@ func TestGoldenSearchPage(t *testing.T) {
 	}
 }
 
+// The other matches' offers: every one in the online view, each product's
+// cheapest with a link to the rest where online is one panel of several.
+func TestMoreOnlineOffers(t *testing.T) {
+	t.Parallel()
+	offer := func(id int64, shop string, price domain.Money) pricefinder.Offer {
+		return pricefinder.Offer{ID: id, SourceName: shop, URL: "https://shop.example/" + shop, Title: "Laptop at " + shop, Price: price, InStock: true, ObservedAt: fixedNow}
+	}
+	more := []pricefinder.ProductOffers{
+		{Product: pricefinder.Product{ID: 8, NameEn: "Victus 15", NameBn: "ভিকটাস ১৫", Brand: "HP"}, Offers: []pricefinder.Offer{offer(1, "alpha", 9_000_000), offer(2, "beta", 9_100_000), offer(3, "gamma", 9_200_000)}},
+		{Product: pricefinder.Product{ID: 9, NameEn: "Pro 15", NameBn: "প্রো ১৫", Brand: "Dell"}, Offers: []pricefinder.Offer{offer(4, "delta", 6_000_000)}},
+	}
+	render := func(mode string) string {
+		vm := searchFixture()
+		vm.Form.Mode = mode
+		vm.MoreOnline, vm.MoreOnlineOffers = moreOnlineVM(more, vm.Form)
+		return string(renderGolden(t, "search.html", LangEn, "laptop", vm))
+	}
+	all, online := render("all"), render("online")
+	for _, want := range []string{"More matching products online", "4 offers", "HP Victus 15", "Dell Pro 15", "Laptop at alpha", "Laptop at delta", "2 more offers", "mode=online&amp;product=8"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("the All view lacks %q", want)
+		}
+	}
+	if strings.Contains(all, "Laptop at beta") {
+		t.Error("the All view shows more than the cheapest offer of another match")
+	}
+	for _, want := range []string{"Laptop at alpha", "Laptop at beta", "Laptop at gamma", "Laptop at delta"} {
+		if !strings.Contains(online, want) {
+			t.Errorf("the online view lacks %q", want)
+		}
+	}
+	if strings.Contains(online, "more offers") {
+		t.Error("the online view hides offers")
+	}
+	if s := string(renderGolden(t, "search.html", LangEn, "rice", searchFixture())); strings.Contains(s, "online-more") {
+		t.Error("an empty section is shown when there are no other offers")
+	}
+}
+
+// An estimate that leans on demo shops says so.
+func TestEstimateSaysDemo(t *testing.T) {
+	t.Parallel()
+	const note = "demo shops, which are not real shops"
+	vm := searchFixture()
+	if s := string(renderGolden(t, "search.html", LangEn, "rice", vm)); strings.Contains(s, note) {
+		t.Error("the demo note is shown without demo evidence")
+	}
+	vm.Estimate.View.Evidence.Items[0].Demo = true
+	if s := string(renderGolden(t, "search.html", LangEn, "rice", vm)); !strings.Contains(s, note) {
+		t.Error("the demo note is missing")
+	}
+}
+
 // When the catalog has nothing of the kind searched for, the page says so
 // and offers the related products as links, never their prices.
 func TestSearchPageRelatedOnly(t *testing.T) {

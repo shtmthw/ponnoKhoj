@@ -130,7 +130,14 @@ func newDB(t *testing.T, template bool) string {
 	if template {
 		create += " TEMPLATE " + templateDB
 	}
-	if err := exec(context.Background(), adminURL, create); err != nil {
+	// Over a network, the sessions that built the template can take a while
+	// to end, and a template in use cannot be cloned (55006).
+	err := exec(context.Background(), adminURL, create)
+	for try := 0; try < 8 && err != nil && strings.Contains(err.Error(), "55006"); try++ {
+		time.Sleep(time.Second)
+		err = exec(context.Background(), adminURL, create)
+	}
+	if err != nil {
 		t.Fatalf("create database: %v", err)
 	}
 	t.Cleanup(func() {

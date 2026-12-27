@@ -15,6 +15,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivertype"
 
+	"github.com/shtmthw/ponnoKhoj/internal/domain"
 	"github.com/shtmthw/ponnoKhoj/internal/estimate"
 	"github.com/shtmthw/ponnoKhoj/internal/observability"
 	"github.com/shtmthw/ponnoKhoj/internal/store"
@@ -138,6 +139,16 @@ const (
 
 // MaintenanceInterval is how often housekeeping runs.
 const MaintenanceInterval = 15 * time.Minute
+
+// Products nobody asked for lately are read again every idleRefreshFactor
+// cache lifetimes, at most idleRefreshMax per maintenance run: few enough for
+// one serverless call at one page per shop every five seconds. They queue
+// behind the refreshes shoppers are waiting for.
+const (
+	idleRefreshFactor   = 2
+	idleRefreshMax      = 8
+	idleRefreshPriority = 4 // River's lowest; the default is 1
+)
 
 // Worker runs the background jobs.
 type Worker struct {
@@ -263,6 +274,8 @@ func (w *maintenanceWorker) Work(ctx context.Context, job *river.Job[Maintenance
 	return err
 }
 
+func ptr[T any](v T) *T { return &v }
+
 func (w *maintenanceWorker) run(ctx context.Context) error {
 	sessions, err := w.deps.Store.DeleteExpiredSessions(ctx)
 	if err != nil {
@@ -292,6 +305,21 @@ func (w *maintenanceWorker) run(ctx context.Context) error {
 			}
 			queued++
 		}
+		idle, err := w.deps.Store.ListIdleProductsToRefresh(ctx, db.ListIdleProductsToRefreshParams{
+			IdleBefore: ptr(now.Add(-idleRefreshFactor * w.deps.OfferCacheTTL)), MaxResults: idleRefreshMax,
+		})
+		if err != nil {
+			return fmt.Errorf("jobs: list idle products: %w", err)
+		}
+		for _, productID := range idle {
+			if _, err := client.Insert(ctx, RefreshOffersArgs{ProductID: productID}, &river.InsertOpts{Priority: idleRefreshPriority}); err != nil {
+				return fmt.Errorf("jobs: enqueue idle refresh: %w", err)
+			}
+			queued++
+		}
+	}
+	if _, err := w.deps.Store.RenewDemoListings(ctx, domain.DemoShopsOwnerEmail); err != nil {
+		return fmt.Errorf("jobs: renew demo listings: %w", err)
 	}
 	w.deps.Log.InfoContext(ctx, "maintenance done", "expired_sessions", sessions, "expired_estimates", estimates, "refreshes_queued", queued)
 	return nil

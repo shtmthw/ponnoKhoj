@@ -100,6 +100,20 @@ func (q *Queries) CountLocalListings(ctx context.Context, arg CountLocalListings
 	return count, err
 }
 
+const deleteDemoShops = `-- name: DeleteDemoShops :execrows
+DELETE FROM shops s USING users u
+WHERE u.id = s.owner_id AND s.is_demo AND u.email = $1
+`
+
+// Removes the demo shops of one owner; their listings and history go too.
+func (q *Queries) DeleteDemoShops(ctx context.Context, ownerEmail string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDemoShops, ownerEmail)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteListing = `-- name: DeleteListing :execrows
 DELETE FROM listings l USING shops s
 WHERE l.id = $1 AND s.id = l.shop_id AND s.owner_id = $2 AND NOT l.auto_hidden
@@ -442,6 +456,43 @@ func (q *Queries) LocalComparablePrices(ctx context.Context, arg LocalComparable
 	return items, nil
 }
 
+const medianOfferPrices = `-- name: MedianOfferPrices :many
+SELECT o.product_id, p.category_id, percentile_cont(0.5) WITHIN GROUP (ORDER BY o.price_poisha)::bigint AS price_poisha
+FROM offers o
+JOIN products p ON p.id = o.product_id
+WHERE p.status = 'active' AND o.observed_at >= $1
+GROUP BY o.product_id, p.category_id
+ORDER BY o.product_id
+`
+
+type MedianOfferPricesRow struct {
+	ProductID   int64
+	CategoryID  int64
+	PricePoisha int64
+}
+
+// What each product sells for online right now; the demo shops' prices are
+// set around it.
+func (q *Queries) MedianOfferPrices(ctx context.Context, observedSince time.Time) ([]MedianOfferPricesRow, error) {
+	rows, err := q.db.Query(ctx, medianOfferPrices, observedSince)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MedianOfferPricesRow{}
+	for rows.Next() {
+		var i MedianOfferPricesRow
+		if err := rows.Scan(&i.ProductID, &i.CategoryID, &i.PricePoisha); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nearestListings = `-- name: NearestListings :many
 SELECT l.id AS listing_id, l.price_poisha, l.in_stock, l.anomaly_flagged, l.updated_at,
        s.id AS shop_id, s.name AS shop_name, s.address AS shop_address, s.phone AS shop_phone, s.is_demo,
@@ -538,6 +589,23 @@ func (q *Queries) NearestListings(ctx context.Context, arg NearestListingsParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const renewDemoListings = `-- name: RenewDemoListings :execrows
+UPDATE listings l SET updated_at = now() - ((l.id % 120) * interval '1 hour')
+FROM shops s JOIN users u ON u.id = s.owner_id
+WHERE s.id = l.shop_id AND s.is_demo AND u.email = $1 AND l.updated_at < now() - interval '6 days'
+`
+
+// Demo shops have no owner to confirm their prices. Without this they would
+// turn stale after a week and vanish after a month. Spread over five days so
+// that they do not all carry the same date.
+func (q *Queries) RenewDemoListings(ctx context.Context, ownerEmail string) (int64, error) {
+	result, err := q.db.Exec(ctx, renewDemoListings, ownerEmail)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const reviewListingAnomaly = `-- name: ReviewListingAnomaly :execrows
@@ -792,6 +860,39 @@ type SetListingUpdatedAtParams struct {
 func (q *Queries) SetListingUpdatedAt(ctx context.Context, arg SetListingUpdatedAtParams) error {
 	_, err := q.db.Exec(ctx, setListingUpdatedAt, arg.UpdatedAt, arg.ID)
 	return err
+}
+
+const upsertDemoListings = `-- name: UpsertDemoListings :execrows
+INSERT INTO listings (shop_id, product_id, price_poisha, unit, in_stock, updated_at)
+SELECT $1::bigint, p.id, x.price, p.unit, x.in_stock, now() - x.age_minutes * interval '1 minute'
+FROM (SELECT unnest($2::bigint[]) AS product_id, unnest($3::bigint[]) AS price,
+             unnest($4::boolean[]) AS in_stock, unnest($5::int[]) AS age_minutes) x
+JOIN products p ON p.id = x.product_id
+ON CONFLICT (shop_id, product_id) DO UPDATE
+SET price_poisha = EXCLUDED.price_poisha, in_stock = EXCLUDED.in_stock, updated_at = EXCLUDED.updated_at
+`
+
+type UpsertDemoListingsParams struct {
+	ShopID     int64
+	ProductIds []int64
+	Prices     []int64
+	InStock    []bool
+	AgeMinutes []int32
+}
+
+// Writes one demo shop's listings in one statement; used by the seeder only.
+func (q *Queries) UpsertDemoListings(ctx context.Context, arg UpsertDemoListingsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, upsertDemoListings,
+		arg.ShopID,
+		arg.ProductIds,
+		arg.Prices,
+		arg.InStock,
+		arg.AgeMinutes,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const upsertListing = `-- name: UpsertListing :one

@@ -197,6 +197,15 @@ type OnlineResult struct {
 	// Covered is false when no enabled source can be asked about this
 	// product (no page for it at the shops we read, and no searchable shop).
 	Covered bool
+	// More holds the cached offers of the query's other matches, best match
+	// first: "laptop" means every laptop, not only the one selected.
+	More []ProductOffers
+}
+
+// ProductOffers is one matching product with its cached offers, cheapest first.
+type ProductOffers struct {
+	Product Product
+	Offers  []Offer
 }
 
 // Estimate states beyond the stored statuses.
@@ -355,6 +364,9 @@ func (s *Service) Search(ctx context.Context, req Request) (Response, error) {
 	if req.Mode == domain.ModeOnline || req.Mode == domain.ModeAll {
 		resp.Online, err = s.online(ctx, productID)
 		if err != nil {
+			return resp, err
+		}
+		if resp.Online.More, err = s.moreOnline(ctx, resp.Products, productID); err != nil {
 			return resp, err
 		}
 	}
@@ -616,6 +628,47 @@ func (s *Service) online(ctx context.Context, productID int64) (*OnlineResult, e
 		})
 	}
 	return res, nil
+}
+
+// maxMoreOffers bounds the offers shown for the other matches together.
+const maxMoreOffers = 100
+
+// moreOnline returns the cached offers of the matches that are not selected.
+// It only reads: the scheduled refresh keeps every product's prices warm, so
+// one search never sends the shops a dozen page requests.
+func (s *Service) moreOnline(ctx context.Context, products []Product, selected int64) ([]ProductOffers, error) {
+	if s.cfg.SourcesEnabled == 0 {
+		return nil, nil
+	}
+	ids := make([]int64, 0, len(products))
+	for _, p := range products {
+		if p.ID != selected && !p.Related {
+			ids = append(ids, p.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.store.ListOffersByProducts(ctx, db.ListOffersByProductsParams{
+		ProductIds: ids, ObservedSince: s.now().Add(-s.cfg.OfferMaxAge), MaxResults: maxMoreOffers,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("pricefinder: offers of other matches: %w", err)
+	}
+	offers := map[int64][]Offer{}
+	for _, r := range rows {
+		offers[r.ProductID] = append(offers[r.ProductID], Offer{
+			ID: r.ID, SourceID: r.SourceID, SourceName: r.SourceName, IsDemo: r.ComplianceStatus == "demo",
+			URL: r.Url, Title: r.Title, Price: domain.Money(r.PricePoisha), InStock: r.InStock, ObservedAt: r.ObservedAt,
+		})
+	}
+	var out []ProductOffers
+	for _, p := range products {
+		if len(offers[p.ID]) > 0 {
+			out = append(out, ProductOffers{Product: p, Offers: offers[p.ID]})
+		}
+	}
+	return out, nil
 }
 
 // Estimate looks up the estimate for a product at a place. With start=true

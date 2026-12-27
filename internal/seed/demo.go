@@ -153,41 +153,11 @@ func Demo(ctx context.Context, st *store.Store, authSvc *auth.Service, opts Demo
 	}
 	_ = admin
 
-	// Products.
-	productIDs := make([]int64, len(DemoCatalog))
-	for i, p := range DemoCatalog {
-		qty := search.ParseQuery(p.Size).Quantity
-		if qty == nil {
-			return sum, fmt.Errorf("seed: demo product %q has unparsable size %q", p.NameEn, p.Size)
-		}
-		catID, ok := cats[p.Category]
-		if !ok {
-			return sum, fmt.Errorf("seed: demo product %q has unknown category %q", p.NameEn, p.Category)
-		}
-		id, err := st.FindProductByIdentity(ctx, db.FindProductByIdentityParams{
-			NameEn: p.NameEn, Brand: "", Model: "", Unit: string(qty.Unit), Quantity: qty.Value,
-		})
-		if store.IsNotFound(err) {
-			id, err = st.InsertProduct(ctx, db.InsertProductParams{
-				CategoryID: catID, NameEn: p.NameEn, NameBn: p.NameBn, Unit: string(qty.Unit), Quantity: qty.Value,
-				SearchKey: search.ProductKey(p.NameEn, p.NameBn, "", "", qty), Status: "active", IsDemo: true,
-			})
-		}
-		if err != nil {
-			return sum, fmt.Errorf("seed: demo product %q: %w", p.NameEn, err)
-		}
-		for _, alias := range p.Aliases {
-			key := search.AliasKey(alias)
-			if key == "" {
-				continue
-			}
-			if err := st.InsertProductAlias(ctx, db.InsertProductAliasParams{ProductID: id, Alias: alias, AliasKey: key}); err != nil {
-				return sum, fmt.Errorf("seed: alias %q: %w", alias, err)
-			}
-		}
-		productIDs[i] = id
-		sum.Products++
+	productIDs, err := demoProducts(ctx, st, cats)
+	if err != nil {
+		return sum, err
 	}
+	sum.Products = len(productIDs)
 
 	// Shops and listings. A fixed seed keeps the demo data reproducible.
 	rng := rand.New(rand.NewPCG(20261110, 4242)) //nolint:gosec // deterministic demo data, not security
@@ -283,6 +253,45 @@ func Demo(ctx context.Context, st *store.Store, authSvc *auth.Service, opts Demo
 		}
 	}
 	return sum, nil
+}
+
+// demoProducts loads the demo catalog and returns the product IDs in its
+// order. Idempotent.
+func demoProducts(ctx context.Context, st *store.Store, cats map[string]int64) ([]int64, error) {
+	productIDs := make([]int64, len(DemoCatalog))
+	for i, p := range DemoCatalog {
+		qty := search.ParseQuery(p.Size).Quantity
+		if qty == nil {
+			return nil, fmt.Errorf("seed: demo product %q has unparsable size %q", p.NameEn, p.Size)
+		}
+		catID, ok := cats[p.Category]
+		if !ok {
+			return nil, fmt.Errorf("seed: demo product %q has unknown category %q", p.NameEn, p.Category)
+		}
+		id, err := st.FindProductByIdentity(ctx, db.FindProductByIdentityParams{
+			NameEn: p.NameEn, Brand: "", Model: "", Unit: string(qty.Unit), Quantity: qty.Value,
+		})
+		if store.IsNotFound(err) {
+			id, err = st.InsertProduct(ctx, db.InsertProductParams{
+				CategoryID: catID, NameEn: p.NameEn, NameBn: p.NameBn, Unit: string(qty.Unit), Quantity: qty.Value,
+				SearchKey: search.ProductKey(p.NameEn, p.NameBn, "", "", qty), Status: "active", IsDemo: true,
+			})
+		}
+		if err != nil {
+			return nil, fmt.Errorf("seed: demo product %q: %w", p.NameEn, err)
+		}
+		for _, alias := range p.Aliases {
+			key := search.AliasKey(alias)
+			if key == "" {
+				continue
+			}
+			if err := st.InsertProductAlias(ctx, db.InsertProductAliasParams{ProductID: id, Alias: alias, AliasKey: key}); err != nil {
+				return nil, fmt.Errorf("seed: alias %q: %w", alias, err)
+			}
+		}
+		productIDs[i] = id
+	}
+	return productIDs, nil
 }
 
 func ensureUser(ctx context.Context, st *store.Store, authSvc *auth.Service, email, password, name string, role domain.Role) (int64, error) {

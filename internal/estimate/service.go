@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/shtmthw/ponnoKhoj/internal/domain"
@@ -31,6 +32,11 @@ type StoredEvidence struct {
 	Cited []string `json:"cited,omitempty"`
 	// Reason says why there is no estimate (insufficient_data only).
 	Reason string `json:"reason,omitempty"`
+}
+
+// HasDemo reports whether any of the evidence came from a demo shop.
+func (e StoredEvidence) HasDemo() bool {
+	return slices.ContainsFunc(e.Items, func(i Evidence) bool { return i.Demo })
 }
 
 // View is an estimate as the UI and API see it.
@@ -315,7 +321,7 @@ func (p *pgEvidenceStore) ListingsInRing(ctx context.Context, productID int64, c
 	}
 	out := make([]ListingRow, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, ListingRow{ID: r.ID, ShopID: r.ShopID, Price: r.PricePoisha, ObservedAt: r.UpdatedAt, DistanceM: r.DistanceM})
+		out = append(out, ListingRow{ID: r.ID, ShopID: r.ShopID, Price: r.PricePoisha, ObservedAt: r.UpdatedAt, DistanceM: r.DistanceM, Demo: r.IsDemo})
 	}
 	return out, nil
 }
@@ -344,7 +350,7 @@ func (p *pgEvidenceStore) OtherAreaListings(ctx context.Context, productID int64
 	}
 	out := make([]ListingRow, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, ListingRow{ID: r.ID, ShopID: r.ShopID, Price: r.PricePoisha, ObservedAt: r.UpdatedAt, DistanceM: r.DistanceM})
+		out = append(out, ListingRow{ID: r.ID, ShopID: r.ShopID, Price: r.PricePoisha, ObservedAt: r.UpdatedAt, DistanceM: r.DistanceM, Demo: r.IsDemo})
 	}
 	return out, nil
 }
@@ -375,7 +381,7 @@ func (p *pgEvidenceStore) Comparables(ctx context.Context, t Target, center geo.
 	out := make([]ComparableRow, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, ComparableRow{
-			ListingRow: ListingRow{ID: r.ID, ShopID: r.ShopID, Price: r.PricePoisha, ObservedAt: r.UpdatedAt, DistanceM: r.DistanceM},
+			ListingRow: ListingRow{ID: r.ID, ShopID: r.ShopID, Price: r.PricePoisha, ObservedAt: r.UpdatedAt, DistanceM: r.DistanceM, Demo: r.IsDemo},
 			Quantity:   r.Quantity,
 		})
 	}
@@ -392,7 +398,7 @@ func (p *pgEvidenceStore) History(ctx context.Context, productID int64, center g
 	}
 	out := make([]ListingRow, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, ListingRow{ID: r.ID, ShopID: r.ShopID, Price: r.PricePoisha, ObservedAt: r.RecordedAt, DistanceM: r.DistanceM})
+		out = append(out, ListingRow{ID: r.ID, ShopID: r.ShopID, Price: r.PricePoisha, ObservedAt: r.RecordedAt, DistanceM: r.DistanceM, Demo: r.IsDemo})
 	}
 	return out, nil
 }

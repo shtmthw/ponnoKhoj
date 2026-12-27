@@ -283,23 +283,27 @@
       
       <ol class="rows">
       
-        <li class="row">
-          <div class="row-main">
-            <h3 class="row-title"><a href="http://localhost:8080/demo-shop/p/miniket-rice-5kg" rel="noopener noreferrer nofollow" target="_blank">Miniket Rice 5kg (মিনিকেট চাল)</a></h3>
-            <p class="row-sub source"><span class="source-logo" aria-hidden="true">P</span><span class="source-name">ponnoKhoj Demo Shop (fictional) <span class="badge demo">ডেমো</span></span></p>
-            <p class="row-meta">
-              <span class="fresh in">স্টকে আছে</span>
-              <span>দাম দেখা গেছে ৩ ঘণ্টা আগে</span>
-            </p>
-          </div>
-          <div class="row-side">
-            <div class="row-price">
-              <span class="price">৳৪৩৮</span>
-              
-            </div>
-            <a class="btn small secondary" href="http://localhost:8080/demo-shop/p/miniket-rice-5kg" rel="noopener noreferrer nofollow" target="_blank"><span>দোকানে যান</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6"/><path d="m20 4-8.5 8.5"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
-          </div>
-        </li>
+        
+
+<li class="row">
+  <div class="row-main">
+    <h3 class="row-title"><a href="http://localhost:8080/demo-shop/p/miniket-rice-5kg" rel="noopener noreferrer nofollow" target="_blank">Miniket Rice 5kg (মিনিকেট চাল)</a></h3>
+    <p class="row-sub source"><span class="source-logo" aria-hidden="true">P</span><span class="source-name">ponnoKhoj Demo Shop (fictional) <span class="badge demo">ডেমো</span></span></p>
+    <p class="row-meta">
+      <span class="fresh in">স্টকে আছে</span>
+      <span>দাম দেখা গেছে ৩ ঘণ্টা আগে</span>
+    </p>
+  </div>
+  <div class="row-side">
+    <div class="row-price">
+      <span class="price">৳৪৩৮</span>
+      
+    </div>
+    <a class="btn small secondary" href="http://localhost:8080/demo-shop/p/miniket-rice-5kg" rel="noopener noreferrer nofollow" target="_blank"><span>দোকানে যান</span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 4h6v6"/><path d="m20 4-8.5 8.5"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
+  </div>
+</li>
+
+
       
       </ol>
       <p class="fineprint">দাম দোকানের পণ্য-পাতা থেকে নেওয়া; এর মধ্যে বদলে থাকতে পারে। কেনার আগে দোকানের সাইটে নিশ্চিত করুন।</p>
@@ -363,6 +367,7 @@
 
 
 
+      
       </div>
     
   

@@ -468,7 +468,7 @@ details.refine[open] .refine-cta .ico { transform: rotate(180deg); }
 .results-grid > * { min-width: 0; }
 @media (min-width: 64rem) {
   .results-grid:has(> .map-rail) { grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem); column-gap: 1.5rem; }
-  .map-rail { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: calc(var(--header-h) + 1rem); }
+  .map-rail { grid-column: 2; grid-row: 1 / span 5; position: sticky; top: calc(var(--header-h) + 1rem); }
   .map-rail .map { height: min(36rem, calc(100vh - var(--header-h) - 2.5rem)); margin: 0; }
 }
 
@@ -514,6 +514,13 @@ details.refine[open] .refine-cta .ico { transform: rotate(180deg); }
 }
 .source-logo { display: inline-grid; place-items: center; flex: none; width: 1.4rem; height: 1.4rem; border-radius: var(--r-xs); background: var(--ink); color: var(--surface); font-weight: 750; font-size: .75rem; }
 p.more { margin: .9rem 0 0; }
+/* the query's other matches: one group of offers per product */
+.offer-group + .offer-group { margin-top: 1.1rem; padding-top: 1.1rem; border-top: 1px solid var(--line-strong); }
+.offer-group-title { margin: 0; font-size: 1.05rem; line-height: 1.35; }
+.offer-group .row { padding: .7rem 0; }
+.offer-group .row-title { font-size: .95rem; font-weight: 550; }
+.offer-group-more { margin: .2rem 0 0; font-size: var(--fs-sm); }
+#online-more > .fineprint { margin-top: 1.1rem; }
 
 .map { height: 18rem; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); z-index: 0; margin: 0 0 var(--gap); overflow: hidden; }
 .map.tall { height: 24rem; }

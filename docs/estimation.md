@@ -16,7 +16,7 @@ Code: `internal/estimate` (pipeline), `internal/llm` (client), `internal/jobs` (
    | `online_offer` | same product online, scaled by the learned online-to-offline ratio | 0.6 (0.35 if no ratio could be learned) |
    | `comparable_listing` | similar product in the same category, rescaled by size | 0.3 |
 
-   Weights decay with distance (e-folding 10 km) and age (half-life 14 days). Listings older than 30 days, offers older than 7 days and history older than 90 days are ignored. Evidence IDs are stable: a type letter plus the row ID (e.g. `L186`).
+   Weights decay with distance (e-folding 10 km) and age (half-life 14 days). Listings older than 30 days, offers older than 7 days and history older than 90 days are ignored. Evidence IDs are stable: a type letter plus the row ID (e.g. `L186`). Prices of demo shops count like any other but carry `demo: true`, and the page says when an estimate used them.
 2. **Sufficiency check.** The pipeline needs at least `ESTIMATE_MIN_EVIDENCE` (default 3) independent items, and at least one fresher than 7 days. Otherwise it returns `insufficient_data`.
 3. **Statistical baseline** (`baseline.go`, always computed):
    - point: the weighted median;

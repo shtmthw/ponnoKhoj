@@ -6,7 +6,7 @@ Reviewed 2026-11-10; extended 2026-11-29 (three shops added, five more reviewed 
 
 ## How ponnoKhoj reads a shop
 
-- **Product pages only.** The reference catalog (`internal/seed/data/catalog.json`) maps each product to specific product-page URLs. The worker re-reads those pages when a cached offer is older than `OFFER_CACHE_TTL` (6 h on kind). It never crawls, follows links, or uses a shop's search.
+- **Product pages only.** The reference catalog (`internal/seed/data/catalog.json`) maps each product to specific product-page URLs. The worker re-reads those pages when a cached offer is older than `OFFER_CACHE_TTL` (6 h on kind). It never crawls, follows links, or uses a shop's search. Products nobody asked for lately are read again too, after twice that time and at most 8 per housekeeping run, so that a first search finds prices.
 - **Structured data.** The worker parses the schema.org `Product` / `Offer` the shop publishes for search engines, as JSON-LD or microdata (`internal/sources/jsonld.go`, `microdata.go`). It reads price, currency, availability and the canonical URL. It does not parse the visual HTML, with one approved exception: Agora, which publishes no structured data, is read from its own product block ([ADR 0018](adr/0018-agora-html-product-pages.md), `internal/sources/agora.go`).
 - **Polite fetching** (`internal/sources/fetch.go`):
   - It checks robots.txt before every request (cached).
@@ -61,6 +61,10 @@ Online prices exist for the products in the reference catalog: 53 electronics (l
 ## Disabling a misbehaving source
 
 Remove it from `SOURCES_ENABLED` and restart the worker (see [runbook](runbook.md#disable-a-misbehaving-source)). Cached offers expire on their own; the UI then shows "not covered".
+
+## Shops that refuse the host
+
+On Vercel, PC House and Skyland answer our requests with an error (4xx), while both answer the same requests from a home connection; both sites are behind Cloudflare. We do not work around that from Vercel. Their prices appear on the site when `ponnokhoj worker` runs on the operator's own computer against the production database, and expire after `OFFER_MAX_AGE` (7 days).
 
 ## Checking that adapters still work
 

@@ -22,7 +22,7 @@
     <p class="est-method"><span class="badge method">{{$L.T (printf "method.%s" .View.Method)}}</span>{{if .View.ModelID}} <span>{{.View.ModelID}}</span>{{end}}
       <span>{{$L.T "estimate.radius" ($L.Dist .RadiusF)}}</span> <span>{{$L.T "estimate.computed"}} {{$L.Ago .View.CreatedAt}}</span></p>
     {{if .View.FallbackReason}}<p class="fineprint">{{$L.T "estimate.fallback"}}</p>{{end}}
-    <p class="fineprint disclaimer">{{template "ico" "info"}}<span>{{$L.T "estimate.disclaimer"}}</span></p>
+    <p class="fineprint disclaimer">{{template "ico" "info"}}<span>{{$L.T "estimate.disclaimer"}}{{if .View.Evidence.HasDemo}} {{$L.T "estimate.demo_note"}}{{end}}</span></p>
     {{template "evidence" (dict "L" $L "Evidence" .View.Evidence)}}
   {{else if eq .State "pending"}}
     <div class="est-pending">
@@ -66,7 +66,7 @@
     <thead><tr><th scope="col">{{$L.T "evidence.type"}}</th><th scope="col" class="num">{{$L.T "evidence.price"}}</th><th scope="col" class="num">{{$L.T "evidence.distance"}}</th><th scope="col" class="num">{{$L.T "evidence.age"}}</th><th scope="col">{{$L.T "evidence.id"}}</th></tr></thead>
     <tbody>
     {{range .Evidence.Items}}
-      <tr><td class="lead">{{$L.T (printf "evidence.type.%s" .Type)}}</td><td class="num end"><strong>{{$L.Money (money .AdjustedPoisha)}}</strong></td>
+      <tr><td class="lead">{{$L.T (printf "evidence.type.%s" .Type)}}{{if .Demo}} <span class="badge demo">{{$L.T "badge.demo"}}</span>{{end}}</td><td class="num end"><strong>{{$L.Money (money .AdjustedPoisha)}}</strong></td>
       <td class="num" data-label="{{$L.T "evidence.distance"}}">{{if .DistanceM}}{{$L.Dist (deref .DistanceM)}}{{else}}–{{end}}</td><td class="num" data-label="{{$L.T "evidence.age"}}">{{$L.T "evidence.days" ($L.Num (printf "%.0f" .AgeDays))}}</td><td class="tiny muted" data-label="{{$L.T "evidence.id"}}">{{.ID}}</td></tr>
     {{end}}
     </tbody>

@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/shtmthw/ponnoKhoj/internal/auth"
 	"github.com/shtmthw/ponnoKhoj/internal/domain"
@@ -61,6 +62,8 @@ func cmdMigrate(ctx context.Context, args []string, stdout io.Writer) error {
 func cmdSeed(ctx context.Context, args []string, stdout io.Writer) error {
 	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
 	demo := fs.Bool("demo", false, "also load demo data (fictional shops and prices); refused when PONNOKHOJ_ENV=prod")
+	demoShops := fs.Int("demo-shops", 0, "also create this many fictional shops across Dhaka and Chattogram, labelled Demo; allowed on a public site")
+	removeDemoShops := fs.Bool("remove-demo-shops", false, "delete the shops --demo-shops made and stop")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -74,6 +77,14 @@ func cmdSeed(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	defer st.Close()
 
+	if *removeDemoShops {
+		n, err := seed.RemoveDemoShops(ctx, st)
+		if err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(stdout, "demo shops: %d removed\n", n)
+		return nil
+	}
 	n, err := seed.Areas(ctx, st)
 	if err != nil {
 		return err
@@ -93,6 +104,17 @@ func cmdSeed(ctx context.Context, args []string, stdout io.Writer) error {
 		if err := seedDemo(ctx, st, stdout); err != nil {
 			return err
 		}
+	}
+	if *demoShops != 0 {
+		authSvc, err := auth.NewService(st, auth.Config{})
+		if err != nil {
+			return err
+		}
+		sum, err := seed.DemoShops(ctx, st, authSvc, *demoShops, time.Now().Add(-7*24*time.Hour))
+		if err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(stdout, "demo shops: %d shops with %d listings of %d products (all flagged is_demo)\n", sum.Shops, sum.Listings, sum.Products)
 	}
 	// Last, so it also covers what was just loaded and every older row
 	// (vendor proposals included).

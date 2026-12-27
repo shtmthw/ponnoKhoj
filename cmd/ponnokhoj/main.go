@@ -27,6 +27,8 @@ Usage:
   ponnokhoj worker                     run background jobs (River)
   ponnokhoj migrate up|down|version    apply or roll back schema migrations
   ponnokhoj seed [--demo]              load areas and categories (and demo data)
+  ponnokhoj seed --demo-shops N        also create N fictional shops, labelled Demo
+  ponnokhoj seed --remove-demo-shops   delete them again
   ponnokhoj admin create --email EMAIL [--name NAME]
                                        create an admin, or reset one's password
   ponnokhoj healthcheck [--url URL]    probe a running server's /readyz

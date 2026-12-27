@@ -46,6 +46,8 @@ type Evidence struct {
 	DistanceM *float64 `json:"distance_m,omitempty"`
 	AgeDays   float64  `json:"age_days"`
 	Weight    float64  `json:"weight"`
+	// Demo marks a price of a demo shop, which is not a real shop.
+	Demo bool `json:"demo,omitempty"`
 	// origin identifies the independent source (a shop, an online offer) so
 	// that several observations from one shop count once for sufficiency.
 	origin string
@@ -71,6 +73,7 @@ type (
 		Price      int64
 		ObservedAt time.Time
 		DistanceM  float64
+		Demo       bool
 	}
 	// OfferRow is an online offer.
 	OfferRow struct {
@@ -372,7 +375,7 @@ func listingEvidence(prefix string, typ EvidenceType, r ListingRow, adjusted int
 	return Evidence{
 		ID: prefix + strconv.FormatInt(r.ID, 10), Type: typ,
 		PricePoisha: r.Price, AdjustedPoisha: adjusted, DistanceM: &d,
-		AgeDays: ageDays(r.ObservedAt, now), origin: "shop:" + strconv.FormatInt(r.ShopID, 10),
+		AgeDays: ageDays(r.ObservedAt, now), Demo: r.Demo, origin: "shop:" + strconv.FormatInt(r.ShopID, 10),
 	}
 }
 

@@ -109,6 +109,36 @@ func onlineVM(res *pricefinder.OnlineResult, productID int64, polls int, back st
 	return vm
 }
 
+// MoreOnlineVM is one of the other matches with its online offers.
+type MoreOnlineVM struct {
+	ProductLink
+	Offers []pricefinder.Offer
+	// Hidden is how many further offers the "All" view leaves out; AllURL
+	// is the online view that has them.
+	Hidden int
+	AllURL string
+}
+
+// moreOnlineVM lists the other matches' offers: all of them in the online
+// view, only each product's cheapest where online is one panel of several.
+func moreOnlineVM(more []pricefinder.ProductOffers, form SearchForm) (out []MoreOnlineVM, offers int64) {
+	for _, m := range more {
+		id := strconv.FormatInt(m.Product.ID, 10)
+		vm := MoreOnlineVM{
+			ProductLink: ProductLink{Brand: m.Product.Brand, NameEn: m.Product.NameEn, NameBn: m.Product.NameBn,
+				URL: searchURL(form, map[string]string{"product": id, "cursor": ""})},
+			Offers: m.Offers,
+			AllURL: searchURL(form, map[string]string{"product": id, "mode": string(domain.ModeOnline), "cursor": ""}),
+		}
+		if form.Mode != string(domain.ModeOnline) && len(m.Offers) > 1 {
+			vm.Offers, vm.Hidden = m.Offers[:1], len(m.Offers)-1
+		}
+		offers += int64(len(m.Offers))
+		out = append(out, vm)
+	}
+	return out, offers
+}
+
 // SearchVM is the search page's view model.
 type SearchVM struct {
 	Form       SearchForm
@@ -132,7 +162,10 @@ type SearchVM struct {
 	RadiusF      float64
 	Markers      string
 	Online       *OnlineVM
-	Estimate     *EstimateVM
+	// MoreOnline holds the online prices of the query's other matches.
+	MoreOnline       []MoreOnlineVM
+	MoreOnlineOffers int64
+	Estimate         *EstimateVM
 	// Suggestions are the catalog's product names, offered as the query
 	// field's type-ahead (a <datalist>: no JavaScript).
 	Suggestions []Suggestion
@@ -402,6 +435,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		}
 		if resp.Online != nil && resp.Selected != nil {
 			vm.Online = onlineVM(resp.Online, resp.Selected.ID, 0, vm.SelfURL)
+			vm.MoreOnline, vm.MoreOnlineOffers = moreOnlineVM(resp.Online.More, form)
 		}
 		if resp.Estimate != nil && resp.Selected != nil {
 			vm.Estimate = s.estimateVM(resp.Estimate, resp.Selected.ID, form, vm.SelfURL)

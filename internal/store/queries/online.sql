@@ -38,6 +38,16 @@ WHERE o.product_id = @product_id AND src.enabled AND o.observed_at >= @observed_
 ORDER BY o.price_poisha, o.id
 LIMIT @max_results::int;
 
+-- name: ListOffersByProducts :many
+-- Cached offers of several products at once, each product's cheapest first.
+SELECT o.product_id, o.id, o.source_id, src.name AS source_name, src.compliance_status, o.url, o.title,
+       o.price_poisha, o.in_stock, o.observed_at
+FROM offers o
+JOIN online_sources src ON src.id = o.source_id
+WHERE o.product_id = ANY(@product_ids::bigint[]) AND src.enabled AND o.observed_at >= @observed_since
+ORDER BY o.product_id, o.price_poisha, o.id
+LIMIT @max_results::int;
+
 -- name: TouchProductRequest :one
 -- Records that a shopper asked for this product's online prices and returns
 -- the refresh state, so the caller can decide whether the cache is stale.
@@ -59,11 +69,23 @@ SET last_attempt_at = now(),
 
 -- name: ListProductsNeedingRefresh :many
 -- Scheduled refresh: products shoppers asked for recently whose online
--- prices are stale. Products nobody asks for any more are left alone.
+-- prices are stale. The rest are kept warm by ListIdleProductsToRefresh.
 SELECT product_id FROM product_refreshes
 WHERE last_requested_at >= @requested_since
   AND (last_attempt_at IS NULL OR last_attempt_at < @stale_before)
 ORDER BY last_attempt_at NULLS FIRST, product_id
+LIMIT @max_results::int;
+
+-- name: ListIdleProductsToRefresh :many
+-- Scheduled refresh of the products nobody asked for lately, the longest
+-- unread first, so that a first search finds prices instead of waiting.
+SELECT p.id FROM products p
+LEFT JOIN product_refreshes r ON r.product_id = p.id
+WHERE p.status = 'active'
+  AND (r.last_attempt_at IS NULL OR r.last_attempt_at < @idle_before)
+  AND EXISTS (SELECT 1 FROM product_source_urls psu JOIN online_sources src ON src.id = psu.source_id
+              WHERE psu.product_id = p.id AND src.enabled)
+ORDER BY r.last_attempt_at NULLS FIRST, p.id
 LIMIT @max_results::int;
 
 -- name: EnsureSource :exec

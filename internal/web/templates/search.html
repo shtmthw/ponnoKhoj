@@ -161,6 +161,7 @@
       {{with $d.Online}}{{template "online" (dict "L" $L "Data" .)}}{{end}}
 
       {{if $d.Estimate}}{{template "estimate" (dict "L" $L "Data" $d.Estimate)}}{{end}}
+      {{if $d.MoreOnline}}{{template "online_more" (dict "L" $L "Groups" $d.MoreOnline "Total" $d.MoreOnlineOffers)}}{{end}}
       </div>
     {{end}}
   {{end}}
@@ -405,23 +406,7 @@
       {{$best := (index .Offers 0).Price}}{{$many := gt (len .Offers) 1}}
       <ol class="rows">
       {{range $i, $o := .Offers}}
-        <li class="row{{if and $many (eq .Price $best)}} best{{end}}">
-          <div class="row-main">
-            <h3 class="row-title"><a href="{{.URL}}" rel="noopener noreferrer nofollow" target="_blank">{{.Title}}</a></h3>
-            <p class="row-sub source"><span class="source-logo" aria-hidden="true">{{initial .SourceName}}</span><span class="source-name">{{.SourceName}}{{if .IsDemo}} <span class="badge demo">{{$L.T "badge.demo"}}</span>{{end}}</span></p>
-            <p class="row-meta">
-              {{if .InStock}}<span class="fresh in">{{$L.T "badge.in_stock"}}</span>{{else}}<span class="badge out">{{$L.T "badge.out_of_stock"}}</span>{{end}}
-              <span>{{$L.T "online.observed"}} {{$L.Ago .ObservedAt}}</span>
-            </p>
-          </div>
-          <div class="row-side">
-            <div class="row-price">
-              <span class="price">{{$L.Money .Price}}</span>
-              {{if and $many (eq .Price $best)}}<span class="best-tag">{{$L.T "results.cheapest"}}</span>{{else if gt .Price $best}}<span class="delta">{{$L.T "results.more_than_best" ($L.Money (msub .Price $best))}}</span>{{end}}
-            </div>
-            <a class="btn small secondary" href="{{.URL}}" rel="noopener noreferrer nofollow" target="_blank"><span>{{$L.T "online.visit"}}</span>{{template "ico" "external"}}</a>
-          </div>
-        </li>
+        {{template "offer_row" (dict "L" $L "Offer" . "Best" $best "Many" $many)}}
       {{end}}
       </ol>
       <p class="fineprint">{{$L.T "online.disclaimer"}}</p>
@@ -433,6 +418,51 @@
 {{if and $.Partial (boardOn $vm.Back)}}{{template "board_online" (dict "L" $L "Data" $vm "OOB" true)}}{{end}}
 {{if and $.Partial (not $vm.PollURL)}}<div id="sr-status" hx-swap-oob="innerHTML">{{$L.T "online.title"}}: {{if .Offers}}{{$L.Count "online.count" (len .Offers)}}{{else}}{{$L.T "online.none"}}{{end}}</div>{{end}}
 {{end}}
+{{end}}
+
+{{/* One shop's offer. Sub is set where the row sits below a product heading. */}}
+{{define "offer_row"}}
+{{$L := .L}}{{$best := .Best}}{{$many := .Many}}{{with .Offer}}
+<li class="row{{if and $many (not $.Sub) (eq .Price $best)}} best{{end}}">
+  <div class="row-main">
+    {{if $.Sub}}<h4 class="row-title"><a href="{{.URL}}" rel="noopener noreferrer nofollow" target="_blank">{{.Title}}</a></h4>{{else}}<h3 class="row-title"><a href="{{.URL}}" rel="noopener noreferrer nofollow" target="_blank">{{.Title}}</a></h3>{{end}}
+    <p class="row-sub source"><span class="source-logo" aria-hidden="true">{{initial .SourceName}}</span><span class="source-name">{{.SourceName}}{{if .IsDemo}} <span class="badge demo">{{$L.T "badge.demo"}}</span>{{end}}</span></p>
+    <p class="row-meta">
+      {{if .InStock}}<span class="fresh in">{{$L.T "badge.in_stock"}}</span>{{else}}<span class="badge out">{{$L.T "badge.out_of_stock"}}</span>{{end}}
+      <span>{{$L.T "online.observed"}} {{$L.Ago .ObservedAt}}</span>
+    </p>
+  </div>
+  <div class="row-side">
+    <div class="row-price">
+      <span class="price">{{$L.Money .Price}}</span>
+      {{if and $many (eq .Price $best)}}<span class="best-tag">{{$L.T "results.cheapest"}}</span>{{else if gt .Price $best}}<span class="delta">{{$L.T "results.more_than_best" ($L.Money (msub .Price $best))}}</span>{{end}}
+    </div>
+    <a class="btn small secondary" href="{{.URL}}" rel="noopener noreferrer nofollow" target="_blank"><span>{{$L.T "online.visit"}}</span>{{template "ico" "external"}}</a>
+  </div>
+</li>
+{{end}}
+{{end}}
+
+{{/* The query's other matches with their online prices. It stays outside the
+   panel above, which replaces itself while it polls. */}}
+{{define "online_more"}}
+{{$L := .L}}
+<section id="online-more" class="panel" aria-labelledby="online-more-h">
+  <div class="panel-head">
+    <h2 id="online-more-h"><span class="h-ico src-online">{{template "ico" "globe"}}</span>{{$L.T "online.more_title"}}</h2>
+    <span class="panel-count">{{$L.Count "online.count" .Total}}</span>
+  </div>
+  {{range .Groups}}{{$many := gt (len .Offers) 1}}{{$best := (index .Offers 0).Price}}
+  <div class="offer-group">
+    <h3 class="offer-group-title"><a href="{{.URL}}">{{$L.ProductName .Brand .NameEn .NameBn}}</a></h3>
+    <ol class="rows">
+      {{range .Offers}}{{template "offer_row" (dict "L" $L "Offer" . "Best" $best "Many" $many "Sub" true)}}{{end}}
+    </ol>
+    {{if .Hidden}}<p class="offer-group-more"><a href="{{.AllURL}}">{{$L.Count "online.more_offers" .Hidden}}</a></p>{{end}}
+  </div>
+  {{end}}
+  <p class="fineprint">{{$L.T "online.disclaimer"}}</p>
+</section>
 {{end}}
 
 {{define "suggestions"}}{{$L := .L}}{{with .Data.Suggestions}}<datalist id="product-names">{{range .}}<option value="{{$L.Name .NameEn .NameBn}}"></option>{{end}}</datalist>{{end}}{{end}}
