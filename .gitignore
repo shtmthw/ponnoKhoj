@@ -22,3 +22,5 @@ kubeconfig*
 .DS_Store
 *.swp
 /.run/
+.neon
+node_modules/
